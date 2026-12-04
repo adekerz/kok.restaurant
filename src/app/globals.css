@@ -145,3 +145,37 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Показ по текущей теме. Правила повторяют каскад палитры выше, поэтому
+ * переключателю темы не нужны ни состояние React, ни эффект после гидратации.
+ */
+.when-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .when-light {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .when-dark {
+    display: revert;
+  }
+}
+
+:root[data-theme="dark"] .when-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .when-dark {
+  display: revert;
+}
+
+:root[data-theme="light"] .when-light {
+  display: revert;
+}
+
+:root[data-theme="light"] .when-dark {
+  display: none;
+}

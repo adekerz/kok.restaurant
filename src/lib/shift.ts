@@ -71,3 +71,31 @@ export function formatShiftDate(shiftDate: string): string {
   const [year, month, day] = shiftDate.split("-").map(Number);
   return shiftLabel.format(new Date(Date.UTC(year, month - 1, day)));
 }
+
+const entryTime = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: RESTAURANT_TIMEZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/**
+ * Время записи в ленте, например «21:43».
+ *
+ * Намеренно абсолютное, а не «12 минут назад»: смена разбирается по часам,
+ * к тому же относительное время, отрисованное на сервере, сразу устаревает.
+ */
+export function formatEntryTime(iso: string): string {
+  return entryTime.format(new Date(iso));
+}
+
+const fullStamp = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: RESTAURANT_TIMEZONE,
+  dateStyle: "long",
+  timeStyle: "short",
+});
+
+/** Полная отметка времени для подсказки. */
+export function formatEntryStamp(iso: string): string {
+  return fullStamp.format(new Date(iso));
+}

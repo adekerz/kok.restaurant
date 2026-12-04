@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { RESTAURANT_TIMEZONE, formatShiftDate, shiftDateFor } from "./shift";
+import {
+  RESTAURANT_TIMEZONE,
+  formatEntryTime,
+  formatShiftDate,
+  shiftDateFor,
+} from "./shift";
 
 /** Момент времени, заданный местным временем Астаны (UTC+5). */
 function almaty(local: string): Date {
@@ -51,5 +56,16 @@ describe("shiftDateFor", () => {
 describe("formatShiftDate", () => {
   it("даёт короткий русский заголовок", () => {
     expect(formatShiftDate("2026-12-04")).toBe("пт, 4 декабря");
+  });
+});
+
+describe("formatEntryTime", () => {
+  it("показывает местное время Астаны", () => {
+    // 19:30 UTC — это 00:30 следующего дня в Астане.
+    expect(formatEntryTime("2026-12-04T19:30:00Z")).toBe("00:30");
+  });
+
+  it("показывает полночь как 00, а не 24", () => {
+    expect(formatEntryTime("2026-12-04T19:00:00Z")).toBe("00:00");
   });
 });
