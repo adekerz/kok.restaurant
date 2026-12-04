@@ -2,19 +2,33 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 
+import { data } from "@/lib/data";
 import { type Action, ForbiddenError, can } from "./policy";
 import { type SessionUser, readSession } from "./session";
 
 /**
- * Пользователь текущего запроса. Без сессии уводит на вход.
- * redirect бросает исключение, поэтому ниже по коду user всегда есть.
+ * Пользователь текущего запроса.
+ *
+ * Подписанный токен — ещё не допуск: сверяем его с базой на каждом запросе.
+ * Поэтому отключённый сотрудник теряет сессию сразу, а не через шестнадцать
+ * часов, и смена роли вступает в силу без перелогина. Это один поиск по
+ * первичному ключу — для смены из четырёх человек цена пустяковая.
  */
 export async function requireUser(): Promise<SessionUser> {
   const session = await readSession();
   if (!session) {
     redirect("/login");
   }
-  return session;
+
+  const staff = await data().findStaff(session.id);
+  if (!staff) {
+    // Cookie во время рендера менять нельзя, поэтому не стираем её здесь,
+    // а помечаем адрес: экран входа по этому признаку не отбрасывает
+    // обратно и объясняет, что сессия закрыта.
+    redirect("/login?expired=1");
+  }
+
+  return { id: staff.id, name: staff.name, role: staff.role };
 }
 
 /**
