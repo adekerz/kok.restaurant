@@ -69,7 +69,11 @@ export type NewStaff = {
 export interface DataDriver {
   listLoginStaff(): Promise<StaffSummary[]>;
   findCredentials(staffId: string): Promise<StaffCredentials | null>;
-  registerFailedAttempt(staffId: string, lockedUntil: Date | null): Promise<void>;
+  registerFailedAttempt(
+    staffId: string,
+    failedAttempts: number,
+    lockedUntil: Date | null,
+  ): Promise<void>;
   clearFailedAttempts(staffId: string): Promise<void>;
   findStaff(staffId: string): Promise<StaffSummary | null>;
   createStaff(input: NewStaff): Promise<StaffSummary>;

@@ -107,11 +107,11 @@ export const fakeDriver: DataDriver = {
     };
   },
 
-  async registerFailedAttempt(staffId, lockedUntil) {
+  async registerFailedAttempt(staffId, failedAttempts, lockedUntil) {
     await ready();
     const found = find(staffId);
     if (!found) return;
-    found.failedAttempts += 1;
+    found.failedAttempts = failedAttempts;
     found.lockedUntil = lockedUntil;
   },
 

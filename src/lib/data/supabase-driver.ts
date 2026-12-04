@@ -58,22 +58,15 @@ export const supabaseDriver: DataDriver = {
     } satisfies StaffCredentials;
   },
 
-  async registerFailedAttempt(staffId, lockedUntil) {
-    const { data, error } = await supabaseAdmin()
-      .from("staff")
-      .select("failed_attempts")
-      .eq("id", staffId)
-      .single();
-    if (error) fail("чтение счётчика попыток", error);
-
-    const update = await supabaseAdmin()
+  async registerFailedAttempt(staffId, failedAttempts, lockedUntil) {
+    const { error } = await supabaseAdmin()
       .from("staff")
       .update({
-        failed_attempts: data.failed_attempts + 1,
+        failed_attempts: failedAttempts,
         locked_until: lockedUntil ? lockedUntil.toISOString() : null,
       })
       .eq("id", staffId);
-    if (update.error) fail("счётчик неверных попыток", update.error);
+    if (error) fail("счётчик неверных попыток", error);
   },
 
   async clearFailedAttempts(staffId) {
