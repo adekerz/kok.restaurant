@@ -19,8 +19,9 @@ async function Feed() {
 
   const db = await requestData();
   const shift = await db.getOrCreateShift(shiftDateFor(new Date()));
-  const [entries, tables] = await Promise.all([
+  const [entries, tasks, tables] = await Promise.all([
     db.listEntries(shift.id),
+    db.listTasks(),
     db.listDiningTables(),
   ]);
 
@@ -28,9 +29,9 @@ async function Feed() {
     <Logbook
       shift={shift}
       entries={entries}
+      tasks={tasks}
       tables={tables}
-      role={user.role}
-      authorName={user.name}
+      user={user}
     />
   );
 }

@@ -6,7 +6,17 @@ import { requireUser } from "@/lib/auth/guard";
 import { data } from "@/lib/data";
 import { createEntry } from "@/lib/entries/create";
 import type { EntryFormState } from "@/lib/entries/form-state";
+import { deleteEntry, editEntry } from "@/lib/entries/modify";
 import { setShiftCounts } from "@/lib/shifts/counts";
+
+function fields(formData: FormData) {
+  return {
+    tag: String(formData.get("tag") ?? ""),
+    note: String(formData.get("note") ?? ""),
+    tableCode: String(formData.get("tableCode") ?? "") || null,
+    needsAction: formData.get("needsAction") === "on",
+  };
+}
 
 export async function createEntryAction(
   formData: FormData,
@@ -24,20 +34,49 @@ export async function createEntryAction(
     driver: data(),
     user,
     photo,
-    input: {
-      tags: formData.getAll("tags").map(String),
-      note: String(formData.get("note") ?? ""),
-      tableCode: String(formData.get("tableCode") ?? "") || null,
-      needsAction: formData.get("needsAction") === "on",
-    },
+    input: fields(formData),
   });
 
-  if (!result.ok) {
-    return { ok: false, error: result.error };
-  }
+  if (!result.ok) return { ok: false, error: result.error };
 
   // Лента не кэшируется на сервере, поэтому достаточно перезапустить
   // динамическую часть текущего маршрута.
+  refresh();
+  return { ok: true, error: null };
+}
+
+export async function editEntryAction(
+  entryId: string,
+  formData: FormData,
+): Promise<EntryFormState> {
+  const user = await requireUser();
+
+  const result = await editEntry({
+    driver: data(),
+    user,
+    entryId,
+    input: fields(formData),
+  });
+
+  if (!result.ok) return { ok: false, error: result.error };
+
+  refresh();
+  return { ok: true, error: null };
+}
+
+export async function deleteEntryAction(
+  entryId: string,
+): Promise<EntryFormState> {
+  const user = await requireUser();
+
+  const result = await deleteEntry({
+    driver: data(),
+    user,
+    input: { entryId },
+  });
+
+  if (!result.ok) return { ok: false, error: result.error };
+
   refresh();
   return { ok: true, error: null };
 }
@@ -55,9 +94,7 @@ export async function setShiftCountsAction(
     input: { shiftId, booked, walkins },
   });
 
-  if (!result.ok) {
-    return { ok: false, error: result.error };
-  }
+  if (!result.ok) return { ok: false, error: result.error };
 
   refresh();
   return { ok: true, error: null };

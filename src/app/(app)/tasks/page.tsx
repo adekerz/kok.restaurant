@@ -5,6 +5,7 @@ import { TaskList } from "@/components/task-list";
 import { requireUser } from "@/lib/auth/guard";
 import { can } from "@/lib/auth/policy";
 import { requestData } from "@/lib/data/request";
+import { openTasks } from "@/lib/tasks/open";
 
 export const metadata: Metadata = { title: "Задачи" };
 
@@ -19,7 +20,8 @@ export default function TasksPage() {
 async function Tasks() {
   const user = await requireUser();
   const tasks = await (await requestData()).listTasks();
-  const open = tasks.filter((task) => task.status !== "done").length;
+  // Тот же предикат, что и у счётчика в ленте.
+  const open = openTasks(tasks).length;
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-4 py-4">

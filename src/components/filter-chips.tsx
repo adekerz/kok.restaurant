@@ -25,7 +25,7 @@ export function FilterChips({
 }) {
   return (
     <nav aria-label="Фильтры ленты" className="min-w-0">
-      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
         {chips.map((chip) => {
           const selected = chip.id === active;
           return (

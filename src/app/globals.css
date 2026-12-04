@@ -188,3 +188,12 @@
 :root[data-theme="light"] .when-dark {
   display: none;
 }
+
+/* Полоса прокрутки у ленты фильтров только мешает: жест остаётся, вид чище. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

@@ -102,7 +102,9 @@ function TaskCard({
   const meta =
     task.status === "open"
       ? formatTaskAge(task.createdAt)
-      : STATUS_LABELS[task.status];
+      : task.status === "done" && task.closedByName
+        ? `Решено · ${task.closedByName}`
+        : STATUS_LABELS[task.status];
 
   return (
     <article
