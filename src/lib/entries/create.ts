@@ -69,7 +69,7 @@ export async function createEntry(options: {
     shiftDateFor(options.now ?? new Date()),
   );
 
-  await driver.createEntry({
+  const entryId = await driver.createEntry({
     shiftId: shift.id,
     authorId: options.user.id,
     tags,
@@ -78,5 +78,28 @@ export async function createEntry(options: {
     needsAction,
   });
 
+  // Запись с флагом превращается в задачу: задачи не привязаны к смене,
+  // поэтому переносятся на следующую сами собой.
+  if (needsAction) {
+    await driver.createTask({
+      title: taskTitle(note),
+      category: tags[0],
+      note: tableCode ? `Стол ${tableCode}` : null,
+      sourceEntryId: entryId,
+      createdBy: options.user.id,
+    });
+  }
+
   return { ok: true };
 }
+
+/** Заголовок задачи — первая строка записи, обрезанная по слову. */
+export function taskTitle(note: string): string {
+  const firstLine = note.split("\n")[0].trim();
+  if (firstLine.length <= TASK_TITLE_MAX) return firstLine;
+  const cut = firstLine.slice(0, TASK_TITLE_MAX);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > 20 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+}
+
+const TASK_TITLE_MAX = 90;

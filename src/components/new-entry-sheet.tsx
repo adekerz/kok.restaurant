@@ -1,48 +1,80 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useRef, useState } from "react";
 
-import { createEntryAction } from "@/app/(app)/actions";
 import { can, type Role } from "@/lib/auth/policy";
 import type { DiningTable } from "@/lib/data/types";
-import { ENTRY_TAGS, NOTE_MAX_HINT } from "@/lib/entries/form";
-import { initialEntryFormState } from "@/lib/entries/form-state";
+import { NOTE_MAX_HINT } from "@/lib/entries/form";
+import { ENTRY_TAGS, TABLELESS_TAGS, TASK_TAGS } from "@/lib/entries/tags";
 import { ZONE_LABELS, ZONE_ORDER } from "@/lib/entries/zones";
 
 export function NewEntrySheet({
   role,
   tables,
+  onSubmit,
 }: {
   role: Role;
   tables: DiningTable[];
+  onSubmit: (formData: FormData) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  const [state, action, pending] = useActionState(
-    createEntryAction,
-    initialEntryFormState,
-  );
-
-  // Закрытие и сброс — работа с DOM, а не состоянием React.
-  useEffect(() => {
-    if (state.ok) {
-      form.current?.reset();
-      dialog.current?.close();
-    }
-  }, [state]);
+  const [tags, setTags] = useState<string[]>([]);
+  const [needsAction, setNeedsAction] = useState(false);
+  const [note, setNote] = useState("");
 
   const announcements = can(role, "entry:create_announcement");
-  const tags = ENTRY_TAGS.filter(
+  const available = ENTRY_TAGS.filter(
     (tag) => announcements || tag !== "Объявление",
   );
+  const tableless = tags.length > 0 && tags.every((tag) =>
+    (TABLELESS_TAGS as readonly string[]).includes(tag),
+  );
+  const ready = tags.length > 0 && note.trim().length > 0;
+
+  function toggleTag(tag: string) {
+    setTags((current) => {
+      const next = current.includes(tag)
+        ? current.filter((value) => value !== tag)
+        : [...current, tag];
+      // «Блюдо» и «Оборудование» ведут к задачам — подсказываем флагом,
+      // а не заводим задачу втихаря. Снять галочку по-прежнему можно.
+      if (next.some((value) => (TASK_TAGS as readonly string[]).includes(value))) {
+        setNeedsAction(true);
+      }
+      return next;
+    });
+  }
+
+  function reset() {
+    form.current?.reset();
+    setTags([]);
+    setNeedsAction(false);
+    setNote("");
+  }
+
+  function open() {
+    reset();
+    dialog.current?.showModal();
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ready) return;
+    const formData = new FormData(event.currentTarget);
+    // Закрываем сразу: запись уже легла в ленту, ждать сервер незачем.
+    dialog.current?.close();
+    onSubmit(formData);
+    reset();
+  }
 
   return (
     <>
-      <div className="sticky bottom-0 border-t border-line bg-canvas/95 px-4 py-3 pb-[calc(0.75rem+var(--safe-bottom))] backdrop-blur">
+      <div className="sticky bottom-0 z-10 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur">
         <button
           type="button"
-          onClick={() => dialog.current?.showModal()}
-          className="min-h-13 w-full rounded-lg bg-primary px-4 text-base font-medium text-on-primary transition-opacity active:opacity-85"
+          onClick={open}
+          className="min-h-13 w-full rounded-lg bg-primary px-4 text-base font-medium text-on-primary transition-colors active:bg-primary-hover"
         >
           + Запись в логбук
         </button>
@@ -52,12 +84,15 @@ export function NewEntrySheet({
         ref={dialog}
         aria-labelledby="new-entry-title"
         onClick={(event) => {
-          // Клик мимо карточки закрывает лист: цель — сам <dialog>.
           if (event.target === dialog.current) dialog.current?.close();
         }}
-        className="m-0 mt-auto w-full max-w-screen-sm rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/40 sm:mx-auto sm:mb-0"
+        className="m-0 mt-auto max-h-[92dvh] w-full max-w-screen-sm overflow-y-auto rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-black/50 sm:mx-auto sm:mb-0"
       >
-        <form ref={form} action={action} className="flex flex-col gap-4 p-4">
+        <form
+          ref={form}
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-4 p-4 pb-[calc(1rem+var(--safe-bottom))]"
+        >
           <div className="flex items-center justify-between gap-3">
             <h2 id="new-entry-title" className="text-base font-semibold">
               Запись в логбук
@@ -72,22 +107,35 @@ export function NewEntrySheet({
           </div>
 
           <fieldset className="min-w-0">
-            <legend className="mb-2 text-sm font-medium">Тег</legend>
+            <legend className="mb-2 text-sm font-medium">
+              Тег{" "}
+              <span className="font-normal text-ink-muted">
+                — обязательно, можно несколько
+              </span>
+            </legend>
             <div className="flex flex-wrap gap-2">
-              {tags.map((tag) => (
-                <label key={tag} className="cursor-pointer">
-                  <input
-                    type="checkbox"
-                    name="tags"
-                    value={tag}
-                    className="peer sr-only"
-                  />
-                  <span className="flex min-h-9 items-center rounded-full border border-line bg-surface px-3 text-sm peer-checked:border-primary peer-checked:bg-primary peer-checked:text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-ink">
+              {available.map((tag) => {
+                const checked = tags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => toggleTag(tag)}
+                    aria-pressed={checked}
+                    className={`flex min-h-10 items-center rounded-full border px-3 text-sm transition-colors ${
+                      checked
+                        ? "border-primary bg-primary text-on-primary"
+                        : "border-line bg-surface text-ink"
+                    }`}
+                  >
                     {tag}
-                  </span>
-                </label>
-              ))}
+                  </button>
+                );
+              })}
             </div>
+            {tags.map((tag) => (
+              <input key={tag} type="hidden" name="tags" value={tag} />
+            ))}
           </fieldset>
 
           <label className="flex flex-col gap-1.5">
@@ -96,14 +144,20 @@ export function NewEntrySheet({
               name="note"
               rows={4}
               maxLength={NOTE_MAX_HINT}
-              required
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
               placeholder="Что произошло и что нужно исправить"
               className="w-full resize-y rounded-lg border border-line bg-canvas p-3 text-[15px] outline-none focus-visible:border-accent-ink"
             />
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Стол</span>
+            <span className="text-sm font-medium">
+              Стол{" "}
+              <span className="font-normal text-ink-muted">
+                {tableless ? "— не требуется" : "— если применимо"}
+              </span>
+            </span>
             <select
               name="tableCode"
               defaultValue=""
@@ -127,26 +181,31 @@ export function NewEntrySheet({
           </label>
 
           <label className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-line px-3">
-            <span className="text-sm font-medium">Требует действий</span>
+            <span className="min-w-0 text-sm font-medium">
+              Требует действий
+              <span className="block text-xs font-normal text-ink-muted">
+                Появится задача и перейдёт в следующую смену
+              </span>
+            </span>
             <input
               type="checkbox"
               name="needsAction"
-              className="size-5 accent-[var(--attention)]"
+              checked={needsAction}
+              onChange={(event) => setNeedsAction(event.target.checked)}
+              className="size-5 shrink-0 accent-[var(--attention)]"
             />
           </label>
 
-          {state.error ? (
-            <p role="alert" className="text-sm text-attention">
-              {state.error}
-            </p>
-          ) : null}
-
           <button
             type="submit"
-            disabled={pending}
-            className="min-h-13 w-full rounded-lg bg-primary text-base font-medium text-on-primary transition-opacity active:opacity-85 disabled:opacity-50"
+            disabled={!ready}
+            className="min-h-13 w-full rounded-lg bg-primary text-base font-medium text-on-primary transition-colors active:bg-primary-hover disabled:opacity-40"
           >
-            {pending ? "Сохраняем…" : "Сохранить"}
+            {tags.length === 0
+              ? "Выберите тег"
+              : note.trim().length === 0
+                ? "Опишите, что случилось"
+                : "Сохранить"}
           </button>
         </form>
       </dialog>

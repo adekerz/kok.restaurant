@@ -9,9 +9,12 @@ import type {
   FeedEntry,
   NewEntry,
   NewStaff,
+  NewTask,
   Shift,
   StaffCredentials,
   StaffSummary,
+  Task,
+  TaskStatus,
 } from "./types";
 
 function asRole(value: string, staffId: string): Role {
@@ -179,15 +182,70 @@ export const supabaseDriver: DataDriver = {
   },
 
   async createEntry(input: NewEntry) {
-    const { error } = await supabaseAdmin().from("entries").insert({
-      shift_id: input.shiftId,
-      author_id: input.authorId,
-      tags: input.tags,
-      note: input.note,
-      table_code: input.tableCode,
-      needs_action: input.needsAction,
-    });
+    const { data, error } = await supabaseAdmin()
+      .from("entries")
+      .insert({
+        shift_id: input.shiftId,
+        author_id: input.authorId,
+        tags: input.tags,
+        note: input.note,
+        table_code: input.tableCode,
+        needs_action: input.needsAction,
+      })
+      .select("id")
+      .single();
     if (error) fail("создание записи", error);
+    return data.id;
+  },
+
+  async setShiftCounts(shiftId, counts) {
+    const { error } = await supabaseAdmin()
+      .from("shifts")
+      .update({ booked: counts.booked, walkins: counts.walkins })
+      .eq("id", shiftId);
+    if (error) fail("счётчики смены", error);
+  },
+
+  async listTasks() {
+    // Задачи не привязаны к смене и поэтому переносятся сами собой:
+    // открытые сверху, внутри — от старых к новым, чтобы залежавшееся было видно.
+    const { data, error } = await supabaseAdmin()
+      .from("tasks")
+      .select("id, title, category, status, note, created_at, closed_at, source_entry_id")
+      .order("created_at", { ascending: true });
+    if (error) fail("список задач", error);
+    return data.map<Task>((row) => ({
+      id: row.id,
+      title: row.title,
+      category: row.category,
+      status: row.status as TaskStatus,
+      note: row.note,
+      createdAt: row.created_at,
+      closedAt: row.closed_at,
+      sourceEntryId: row.source_entry_id,
+    }));
+  },
+
+  async createTask(input: NewTask) {
+    const { error } = await supabaseAdmin().from("tasks").insert({
+      title: input.title,
+      category: input.category,
+      note: input.note,
+      source_entry_id: input.sourceEntryId,
+      created_by: input.createdBy,
+    });
+    if (error) fail("создание задачи", error);
+  },
+
+  async setTaskStatus(taskId, status) {
+    const { error } = await supabaseAdmin()
+      .from("tasks")
+      .update({
+        status,
+        closed_at: status === "done" ? new Date().toISOString() : null,
+      })
+      .eq("id", taskId);
+    if (error) fail("статус задачи", error);
   },
 };
 

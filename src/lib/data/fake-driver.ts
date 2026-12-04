@@ -13,9 +13,11 @@ import type {
   FeedEntry,
   NewEntry,
   NewStaff,
+  NewTask,
   Shift,
   StaffCredentials,
   StaffSummary,
+  Task,
 } from "./types";
 
 /** Тестовые PIN. Боевых учётных записей здесь нет и быть не может. */
@@ -32,6 +34,7 @@ type StaffRow = StaffCredentials & { active: boolean };
 const staff: StaffRow[] = [];
 const shifts: Shift[] = [];
 const entries: (FeedEntry & { shiftId: string })[] = [];
+const tasks: Task[] = [];
 
 const tables: DiningTable[] = [
   { code: "101", zone: "restaurant", sort: 101 },
@@ -180,8 +183,9 @@ export const fakeDriver: DataDriver = {
   async createEntry(input: NewEntry) {
     await ready();
     const author = find(input.authorId);
+    const id = `entry-${entries.length + 1}`;
     entries.push({
-      id: `entry-${entries.length + 1}`,
+      id,
       shiftId: input.shiftId,
       createdAt: new Date().toISOString(),
       tags: input.tags,
@@ -190,6 +194,38 @@ export const fakeDriver: DataDriver = {
       needsAction: input.needsAction,
       authorName: author?.name ?? "—",
     });
+    return id;
+  },
+
+  async setShiftCounts(shiftId, counts) {
+    const shift = shifts.find((candidate) => candidate.id === shiftId);
+    if (!shift) return;
+    shift.booked = counts.booked;
+    shift.walkins = counts.walkins;
+  },
+
+  async listTasks() {
+    return [...tasks].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  },
+
+  async createTask(input: NewTask) {
+    tasks.push({
+      id: `task-${tasks.length + 1}`,
+      title: input.title,
+      category: input.category,
+      status: "open",
+      note: input.note,
+      createdAt: new Date().toISOString(),
+      closedAt: null,
+      sourceEntryId: input.sourceEntryId,
+    });
+  },
+
+  async setTaskStatus(taskId, status) {
+    const task = tasks.find((candidate) => candidate.id === taskId);
+    if (!task) return;
+    task.status = status;
+    task.closedAt = status === "done" ? new Date().toISOString() : null;
   },
 };
 

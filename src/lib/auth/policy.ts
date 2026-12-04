@@ -16,6 +16,8 @@ export const ACTIONS = [
   "entry:create_announcement",
   /** Проставить «по броням» и «без брони» в шапке смены. */
   "shift:set_counts",
+  /** Менять статус задачи, в том числе закрывать её. */
+  "task:update",
   /** Заводить сотрудников и выдавать PIN. */
   "staff:manage",
 ] as const;
@@ -25,6 +27,8 @@ const PERMISSIONS: Record<Action, readonly Role[]> = {
   "entry:create": ["waiter", "manager", "admin"],
   "entry:create_announcement": ["manager", "admin"],
   "shift:set_counts": ["manager", "admin"],
+  // Все проблемы получает менеджер: отдельных ролей-исполнителей нет.
+  "task:update": ["manager", "admin"],
   "staff:manage": ["admin"],
 };
 

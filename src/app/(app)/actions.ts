@@ -6,9 +6,9 @@ import { requireUser } from "@/lib/auth/guard";
 import { data } from "@/lib/data";
 import { createEntry } from "@/lib/entries/create";
 import type { EntryFormState } from "@/lib/entries/form-state";
+import { setShiftCounts } from "@/lib/shifts/counts";
 
 export async function createEntryAction(
-  _previous: EntryFormState,
   formData: FormData,
 ): Promise<EntryFormState> {
   const user = await requireUser();
@@ -30,6 +30,27 @@ export async function createEntryAction(
 
   // Лента не кэшируется на сервере, поэтому достаточно перезапустить
   // динамическую часть текущего маршрута.
+  refresh();
+  return { ok: true, error: null };
+}
+
+export async function setShiftCountsAction(
+  shiftId: string,
+  booked: string,
+  walkins: string,
+): Promise<{ ok: boolean; error: string | null }> {
+  const user = await requireUser();
+
+  const result = await setShiftCounts({
+    driver: data(),
+    user,
+    input: { shiftId, booked, walkins },
+  });
+
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+
   refresh();
   return { ok: true, error: null };
 }

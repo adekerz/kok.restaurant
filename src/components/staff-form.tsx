@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 
-import { createStaffAction } from "@/app/(app)/admin/staff/actions";
+import { createStaffAction } from "@/app/(app)/staff/actions";
 import { ROLES, ROLE_LABELS } from "@/lib/auth/policy";
 import { initialStaffFormState } from "@/lib/staff/form-state";
 

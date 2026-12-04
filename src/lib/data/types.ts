@@ -50,6 +50,27 @@ export type NewEntry = {
   needsAction: boolean;
 };
 
+export type TaskStatus = "open" | "in_progress" | "done";
+
+export type Task = {
+  id: string;
+  title: string;
+  category: string;
+  status: TaskStatus;
+  note: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  sourceEntryId: string | null;
+};
+
+export type NewTask = {
+  title: string;
+  category: string;
+  note: string | null;
+  sourceEntryId: string | null;
+  createdBy: string;
+};
+
 export type NewStaff = {
   name: string;
   role: Role;
@@ -75,6 +96,15 @@ export interface DataDriver {
 
   listDiningTables(): Promise<DiningTable[]>;
   getOrCreateShift(shiftDate: string): Promise<Shift>;
+  setShiftCounts(
+    shiftId: string,
+    counts: { booked: number | null; walkins: number | null },
+  ): Promise<void>;
   listEntries(shiftId: string): Promise<FeedEntry[]>;
-  createEntry(input: NewEntry): Promise<void>;
+  /** Возвращает идентификатор созданной записи: из неё растёт задача. */
+  createEntry(input: NewEntry): Promise<string>;
+
+  listTasks(): Promise<Task[]>;
+  createTask(input: NewTask): Promise<void>;
+  setTaskStatus(taskId: string, status: TaskStatus): Promise<void>;
 }

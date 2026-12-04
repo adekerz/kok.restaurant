@@ -7,33 +7,39 @@
  *   #CBC5B7  пепельный
  *   #A6C0D9  светло-синий
  *
- * Светло-синий на белом даёт контраст около 1.9:1, поэтому он работает только
- * заливкой. Роль основного действия в светлой теме берёт фирменный коричневый,
- * а для синего текста выведен затемнённый оттенок accent-ink.
+ * Каркас интерфейса — нейтральный серый, как в Notion и Slack: фон, плоскости,
+ * линии и текст не должны отдавать в коричневый, иначе приложение выглядит
+ * тонированным. Фирменные цвета работают там, где несут смысл: логотип,
+ * объявления, выделение.
+ *
+ * Светло-синий #A6C0D9 на белом даёт контраст около 1.9:1, поэтому он остаётся
+ * заливкой. Для кнопок и ссылок выведен насыщенный синий того же семейства —
+ * бледная заливка во всю ширину читается как заглушка, а не как кнопка.
  */
 
 :root {
   color-scheme: light;
 
-  --canvas: #faf9f7;
+  --canvas: #f7f7f6;
   --surface: #ffffff;
-  --surface-sunken: #f2f0ec;
+  --surface-sunken: #f0f0ee;
 
-  --ink: #2a1714;
-  --ink-muted: #6e605b;
+  --ink: #1f1e1d;
+  --ink-muted: #6b6966;
 
-  --line: #e4dfd8;
+  --line: #e4e3e1;
   --line-strong: #cbc5b7;
 
-  --primary: #351c18;
+  --primary: #2f5577;
+  --primary-hover: #26465f;
   --on-primary: #ffffff;
 
   --accent: #a6c0d9;
-  --accent-soft: #e8eef5;
+  --accent-soft: #e9eff6;
   --accent-ink: #2f5577;
 
-  --attention: #a1402f;
-  --attention-soft: #fbedea;
+  --attention: #ad3a27;
+  --attention-soft: #fbeeeb;
 
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
@@ -43,50 +49,52 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
-    --canvas: #171110;
-    --surface: #1f1817;
-    --surface-sunken: #241c1a;
+    --canvas: #191919;
+    --surface: #212121;
+    --surface-sunken: #272727;
 
-    --ink: #f0ebe6;
-    --ink-muted: #a79b95;
+    --ink: #ededec;
+    --ink-muted: #9e9c99;
 
-    --line: #332a28;
-    --line-strong: #4a3e3a;
+    --line: #2e2e2e;
+    --line-strong: #3d3d3d;
 
-    --primary: #a6c0d9;
-    --on-primary: #171110;
+    --primary: #3a6797;
+    --primary-hover: #4a79aa;
+    --on-primary: #ffffff;
 
     --accent: #a6c0d9;
-    --accent-soft: #23303c;
-    --accent-ink: #a6c0d9;
+    --accent-soft: #1e2a35;
+    --accent-ink: #9cc0e0;
 
-    --attention: #e08a78;
-    --attention-soft: #3a211c;
+    --attention: #e88a78;
+    --attention-soft: #35211d;
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --canvas: #171110;
-  --surface: #1f1817;
-  --surface-sunken: #241c1a;
+  --canvas: #191919;
+  --surface: #212121;
+  --surface-sunken: #272727;
 
-  --ink: #f0ebe6;
-  --ink-muted: #a79b95;
+  --ink: #ededec;
+  --ink-muted: #9e9c99;
 
-  --line: #332a28;
-  --line-strong: #4a3e3a;
+  --line: #2e2e2e;
+  --line-strong: #3d3d3d;
 
-  --primary: #a6c0d9;
-  --on-primary: #171110;
+  --primary: #3a6797;
+  --primary-hover: #4a79aa;
+  --on-primary: #ffffff;
 
   --accent: #a6c0d9;
-  --accent-soft: #23303c;
-  --accent-ink: #a6c0d9;
+  --accent-soft: #1e2a35;
+  --accent-ink: #9cc0e0;
 
-  --attention: #e08a78;
-  --attention-soft: #3a211c;
+  --attention: #e88a78;
+  --attention-soft: #35211d;
 }
 
 @theme inline {
@@ -98,6 +106,7 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-on-primary: var(--on-primary);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);

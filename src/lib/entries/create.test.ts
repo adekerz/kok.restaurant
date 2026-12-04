@@ -18,7 +18,8 @@ function makeDriver() {
       booked: null,
       walkins: null,
     })),
-    createEntry: vi.fn(async () => {}),
+    createEntry: vi.fn(async () => "entry-1"),
+    createTask: vi.fn(async () => {}),
   } as unknown as DataDriver;
 }
 
@@ -112,6 +113,56 @@ describe("createEntry", () => {
     const result = await createEntry({ driver, user: waiter, input });
     expect(result.ok).toBe(false);
     expect(driver.createEntry).not.toHaveBeenCalled();
+  });
+
+  it("превращает запись с флагом в задачу", async () => {
+    const driver = makeDriver();
+    await createEntry({ driver, user: waiter, input: valid });
+
+    expect(driver.createTask).toHaveBeenCalledWith({
+      title: "Долгая подача горячего",
+      category: "Сервис",
+      note: "Стол 110",
+      sourceEntryId: "entry-1",
+      createdBy: waiter.id,
+    });
+  });
+
+  it("не заводит задачу без флага", async () => {
+    const driver = makeDriver();
+    await createEntry({
+      driver,
+      user: waiter,
+      input: { ...valid, needsAction: false },
+    });
+
+    expect(driver.createEntry).toHaveBeenCalled();
+    expect(driver.createTask).not.toHaveBeenCalled();
+  });
+
+  it("обрезает длинный текст в заголовке задачи по слову", async () => {
+    const driver = makeDriver();
+    const long =
+      "Кондиционер в основном зале гонит холодный воздух прямо на столы " +
+      "у окна, гости просят пледы весь вечер подряд";
+    await createEntry({ driver, user: waiter, input: { ...valid, note: long } });
+
+    const { title } = vi.mocked(driver.createTask).mock.calls[0][0];
+    expect(title.length).toBeLessThanOrEqual(91);
+    expect(title.endsWith("…")).toBe(true);
+    expect(long.startsWith(title.slice(0, -1))).toBe(true);
+  });
+
+  it("берёт в заголовок задачи только первую строку", async () => {
+    const driver = makeDriver();
+    await createEntry({
+      driver,
+      user: waiter,
+      input: { ...valid, note: "Сломалась печь\nМастер приедет завтра" },
+    });
+
+    const { title } = vi.mocked(driver.createTask).mock.calls[0][0];
+    expect(title).toBe("Сломалась печь");
   });
 
   it("принимает запись без стола", async () => {
