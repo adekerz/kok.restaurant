@@ -1,0 +1,42 @@
+# зависимости
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/releases
+!.yarn/versions
+
+# сборка
+/.next/
+/out/
+/build
+*.tsbuildinfo
+next-env.d.ts
+
+# тесты
+/coverage
+/test-results
+/playwright-report
+/blob-report
+/.playwright
+
+# окружение — секреты в репозиторий не попадают
+.env
+.env*.local
+.env.production
+
+# платформа
+.vercel
+.supabase
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+desktop.ini
+*.pem
+npm-debug.log*
+yarn-error.log*
+.idea/
+.vscode/*
+!.vscode/extensions.json
