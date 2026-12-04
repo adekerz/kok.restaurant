@@ -40,3 +40,6 @@ yarn-error.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# артефакты проверок
+/.playwright-cache
