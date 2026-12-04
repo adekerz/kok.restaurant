@@ -14,9 +14,11 @@ function pick(): DataDriver {
   if (process.env.KOK_DATA_DRIVER !== "fake") {
     return supabaseDriver;
   }
-  if (process.env.VERCEL) {
+  // Превью-сборкам фальшивый драйвер нужен: боевому ключу Supabase там
+  // не место. На продакшене он недопустим ни при каких обстоятельствах.
+  if (process.env.VERCEL_ENV === "production") {
     throw new Error(
-      "KOK_DATA_DRIVER=fake недопустим на Vercel: это драйвер для тестов",
+      "KOK_DATA_DRIVER=fake недопустим на продакшене: это драйвер для тестов",
     );
   }
   return fakeDriver;
