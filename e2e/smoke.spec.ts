@@ -159,3 +159,14 @@ test("пять неверных PIN закрывают вход на пятна�
   await expect(loginAlert(page, /Замок/)).toContainText("Вход закрыт");
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("несуществующий раздел показывает понятную страницу", async ({ page }) => {
+  await signInAndWait(page, /Айгерим/, PIN.waiter);
+
+  await page.goto("/admin/nope");
+  await expect(
+    page.getByRole("heading", { name: "Страница не найдена" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "К ленте смены" })).toBeVisible();
+  await expectNoSideScroll(page, "страница не найдена");
+});
