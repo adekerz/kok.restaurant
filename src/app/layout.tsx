@@ -10,6 +10,16 @@ export const metadata: Metadata = {
     "Электронный журнал смены ресторана КÖК Grand View: записи, задачи и передача смены.",
   applicationName: "КÖК Логбук",
   formatDetection: { telephone: false },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "КÖК",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {

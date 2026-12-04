@@ -16,7 +16,11 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(target);
   }
 
-  if (signedIn && onLoginPage) {
+  // Сессия могла протухнуть: сотрудника отключили или удалили. Тогда
+  // страница сама привела сюда с пометкой, и отбрасывать назад нельзя —
+  // получилось бы кольцо редиректов.
+  const expired = request.nextUrl.searchParams.has("expired");
+  if (signedIn && onLoginPage && !expired) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
@@ -25,5 +29,9 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Статика и обработчики входа проходят мимо: они проверяют доступ сами.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.svg).*)"],
+  // Манифест и иконки обязаны открываться без сессии, иначе телефон
+  // не сможет поставить приложение на экран.
+  matcher: [
+    "/((?!api|_next/static|_next/image|manifest.webmanifest|.*\\.(?:svg|png|ico)).*)",
+  ],
 };
