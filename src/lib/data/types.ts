@@ -39,6 +39,8 @@ export type FeedEntry = {
   tableCode: string | null;
   needsAction: boolean;
   authorName: string;
+  /** Подписанная ссылка на фото: бакет закрытый, прямых ссылок нет. */
+  photoUrl: string | null;
 };
 
 export type NewEntry = {
@@ -48,6 +50,7 @@ export type NewEntry = {
   note: string;
   tableCode: string | null;
   needsAction: boolean;
+  photoPath: string | null;
 };
 
 export type TaskStatus = "open" | "in_progress" | "done";
@@ -101,6 +104,11 @@ export interface DataDriver {
     counts: { booked: number | null; walkins: number | null },
   ): Promise<void>;
   listEntries(shiftId: string): Promise<FeedEntry[]>;
+  /** Кладёт сжатый снимок в закрытый бакет и возвращает путь к нему. */
+  uploadEntryPhoto(file: {
+    bytes: ArrayBuffer;
+    contentType: string;
+  }): Promise<string>;
   /** Возвращает идентификатор созданной записи: из неё растёт задача. */
   createEntry(input: NewEntry): Promise<string>;
 

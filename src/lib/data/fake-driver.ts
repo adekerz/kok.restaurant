@@ -36,6 +36,10 @@ const shifts: Shift[] = [];
 const entries: (FeedEntry & { shiftId: string })[] = [];
 const tasks: Task[] = [];
 
+/** Однопиксельный PNG: драйверу в памяти негде взять настоящее фото. */
+const PLACEHOLDER_PHOTO =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
 const tables: DiningTable[] = [
   { code: "101", zone: "restaurant", sort: 101 },
   { code: "110", zone: "restaurant", sort: 110 },
@@ -177,6 +181,7 @@ export const fakeDriver: DataDriver = {
         tableCode: entry.tableCode,
         needsAction: entry.needsAction,
         authorName: entry.authorName,
+        photoUrl: entry.photoUrl,
       }));
   },
 
@@ -193,8 +198,15 @@ export const fakeDriver: DataDriver = {
       tableCode: input.tableCode,
       needsAction: input.needsAction,
       authorName: author?.name ?? "—",
+      // Настоящего хранилища в тестах нет: показываем крошечную заглушку.
+      photoUrl: input.photoPath ? PLACEHOLDER_PHOTO : null,
     });
     return id;
+  },
+
+  async uploadEntryPhoto({ contentType }) {
+    const extension = contentType === "image/webp" ? "webp" : "jpg";
+    return `fake/${Date.now()}.${extension}`;
   },
 
   async setShiftCounts(shiftId, counts) {

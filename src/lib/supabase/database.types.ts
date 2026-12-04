@@ -77,6 +77,7 @@ export type Database = {
           mood: string | null
           needs_action: boolean
           note: string | null
+          photo_path: string | null
           shift_id: string
           table_code: string | null
           tags: string[]
@@ -90,6 +91,7 @@ export type Database = {
           mood?: string | null
           needs_action?: boolean
           note?: string | null
+          photo_path?: string | null
           shift_id: string
           table_code?: string | null
           tags?: string[]
@@ -103,6 +105,7 @@ export type Database = {
           mood?: string | null
           needs_action?: boolean
           note?: string | null
+          photo_path?: string | null
           shift_id?: string
           table_code?: string | null
           tags?: string[]

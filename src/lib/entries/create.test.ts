@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SessionUser } from "@/lib/auth/token";
 import type { DataDriver, DiningTable } from "@/lib/data/types";
-import { NOTE_MAX, createEntry } from "./create";
+import { NOTE_MAX, PHOTO_MAX_BYTES, createEntry } from "./create";
 
 const TABLES: DiningTable[] = [
   { code: "110", zone: "restaurant", sort: 110 },
@@ -20,6 +20,7 @@ function makeDriver() {
     })),
     createEntry: vi.fn(async () => "entry-1"),
     createTask: vi.fn(async () => {}),
+    uploadEntryPhoto: vi.fn(async () => "2026-12-05/photo.jpg"),
   } as unknown as DataDriver;
 }
 
@@ -50,6 +51,7 @@ describe("createEntry", () => {
       note: "Долгая подача горячего",
       tableCode: "110",
       needsAction: true,
+      photoPath: null,
     });
   });
 
@@ -163,6 +165,33 @@ describe("createEntry", () => {
 
     const { title } = vi.mocked(driver.createTask).mock.calls[0][0];
     expect(title).toBe("Сломалась печь");
+  });
+
+  it("кладёт фото в хранилище и запоминает путь", async () => {
+    const driver = makeDriver();
+    const photo = { bytes: new ArrayBuffer(1024), contentType: "image/jpeg" };
+    const result = await createEntry({ driver, user: waiter, input: valid, photo });
+
+    expect(result).toEqual({ ok: true });
+    expect(driver.uploadEntryPhoto).toHaveBeenCalledWith(photo);
+    expect(vi.mocked(driver.createEntry).mock.calls[0][0].photoPath).toBe(
+      "2026-12-05/photo.jpg",
+    );
+  });
+
+  it.each([
+    [{ bytes: new ArrayBuffer(16), contentType: "image/gif" }, "чужой формат"],
+    [
+      { bytes: new ArrayBuffer(PHOTO_MAX_BYTES + 1), contentType: "image/jpeg" },
+      "слишком большое",
+    ],
+  ])("отклоняет фото: %#  %s", async (photo) => {
+    const driver = makeDriver();
+    const result = await createEntry({ driver, user: waiter, input: valid, photo });
+
+    expect(result.ok).toBe(false);
+    expect(driver.uploadEntryPhoto).not.toHaveBeenCalled();
+    expect(driver.createEntry).not.toHaveBeenCalled();
   });
 
   it("принимает запись без стола", async () => {

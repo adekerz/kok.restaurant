@@ -120,6 +120,7 @@ export function Logbook({
 
 /** Как запись будет выглядеть в ленте, пока сервер её подтверждает. */
 function previewEntry(formData: FormData, authorName: string): FeedEntry {
+  const photo = formData.get("photo");
   return {
     id: `preview-${Date.now()}`,
     createdAt: new Date().toISOString(),
@@ -128,6 +129,11 @@ function previewEntry(formData: FormData, authorName: string): FeedEntry {
     tableCode: String(formData.get("tableCode") ?? "") || null,
     needsAction: formData.get("needsAction") === "on",
     authorName,
+    // Пока фото летит на сервер, показываем выбранный файл из памяти.
+    photoUrl:
+      photo instanceof File && photo.size > 0
+        ? URL.createObjectURL(photo)
+        : null,
   };
 }
 

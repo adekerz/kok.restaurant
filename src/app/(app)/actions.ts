@@ -13,9 +13,17 @@ export async function createEntryAction(
 ): Promise<EntryFormState> {
   const user = await requireUser();
 
+  // Файл сжат на клиенте до ~800 px, поэтому читаем его целиком в память.
+  const file = formData.get("photo");
+  const photo =
+    file instanceof File && file.size > 0
+      ? { bytes: await file.arrayBuffer(), contentType: file.type }
+      : null;
+
   const result = await createEntry({
     driver: data(),
     user,
+    photo,
     input: {
       tags: formData.getAll("tags").map(String),
       note: String(formData.get("note") ?? ""),

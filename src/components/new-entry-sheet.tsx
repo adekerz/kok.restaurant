@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { can, type Role } from "@/lib/auth/policy";
 import type { DiningTable } from "@/lib/data/types";
+import { compressPhoto } from "@/lib/entries/compress";
 import { NOTE_MAX_HINT } from "@/lib/entries/form";
 import { ENTRY_TAGS, TABLELESS_TAGS, TASK_TAGS } from "@/lib/entries/tags";
 import { ZONE_LABELS, ZONE_ORDER } from "@/lib/entries/zones";
@@ -180,6 +181,8 @@ export function NewEntrySheet({
             </select>
           </label>
 
+          <PhotoField />
+
           <label className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-line px-3">
             <span className="min-w-0 text-sm font-medium">
               Требует действий
@@ -210,5 +213,90 @@ export function NewEntrySheet({
         </form>
       </dialog>
     </>
+  );
+}
+
+/**
+ * Фото к записи.
+ *
+ * Снимок с телефона весит мегабайты, поэтому он ужимается до 800 px прямо
+ * здесь и только потом попадает в форму. Поле принимает камеру и галерею.
+ */
+function PhotoField() {
+  const input = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Объектные ссылки держат файл в памяти, пока их не отпустишь.
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  async function pick(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setBusy(true);
+    try {
+      const compressed = await compressPhoto(file);
+      const transfer = new DataTransfer();
+      transfer.items.add(compressed);
+      if (input.current) input.current.files = transfer.files;
+      setPreview(URL.createObjectURL(compressed));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function clear() {
+    if (input.current) input.current.value = "";
+    setPreview(null);
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium">
+        Фото{" "}
+        <span className="font-normal text-ink-muted">— если нужно показать</span>
+      </span>
+
+      <input
+        ref={input}
+        type="file"
+        name="photo"
+        accept="image/*"
+        capture="environment"
+        onChange={pick}
+        className="sr-only"
+        id="entry-photo"
+      />
+
+      {preview ? (
+        <div className="flex items-start gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={preview}
+            alt="Выбранное фото"
+            className="h-20 w-20 rounded-md border border-line object-cover"
+          />
+          <button
+            type="button"
+            onClick={clear}
+            className="min-h-10 rounded-md border border-line px-3 text-sm text-ink-muted"
+          >
+            Убрать
+          </button>
+        </div>
+      ) : (
+        <label
+          htmlFor="entry-photo"
+          className="flex min-h-12 cursor-pointer items-center justify-center rounded-lg border border-dashed border-line-strong text-sm text-ink-muted"
+        >
+          {busy ? "Сжимаем…" : "Снять или выбрать"}
+        </label>
+      )}
+    </div>
   );
 }

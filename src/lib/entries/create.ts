@@ -16,6 +16,15 @@ import { ANNOUNCEMENT_TAG, ENTRY_TAGS } from "./tags";
 
 export const NOTE_MAX = 2000;
 
+/** Снимок сжимается на клиенте до ~800 px, запас на мегабайт с лишним. */
+export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const PHOTO_TYPES = ["image/jpeg", "image/webp"] as const;
+
+export type EntryPhoto = {
+  bytes: ArrayBuffer;
+  contentType: string;
+};
+
 const schema = z.object({
   tags: z
     .array(z.enum(ENTRY_TAGS))
@@ -40,6 +49,7 @@ export async function createEntry(options: {
   driver: DataDriver;
   user: SessionUser;
   input: unknown;
+  photo?: EntryPhoto | null;
   now?: Date;
 }): Promise<CreateEntryResult> {
   const parsed = schema.safeParse(options.input);
@@ -65,9 +75,23 @@ export async function createEntry(options: {
     }
   }
 
+  const { photo } = options;
+  if (photo) {
+    if (!(PHOTO_TYPES as readonly string[]).includes(photo.contentType)) {
+      return { ok: false, error: "Фото должно быть JPEG или WebP" };
+    }
+    if (photo.bytes.byteLength > PHOTO_MAX_BYTES) {
+      return { ok: false, error: "Фото слишком большое" };
+    }
+  }
+
   const shift = await driver.getOrCreateShift(
     shiftDateFor(options.now ?? new Date()),
   );
+
+  // Фото кладём до записи: если хранилище откажет, записи с битой
+  // ссылкой не останется.
+  const photoPath = photo ? await driver.uploadEntryPhoto(photo) : null;
 
   const entryId = await driver.createEntry({
     shiftId: shift.id,
@@ -76,6 +100,7 @@ export async function createEntry(options: {
     note,
     tableCode,
     needsAction,
+    photoPath,
   });
 
   // Запись с флагом превращается в задачу: задачи не привязаны к смене,

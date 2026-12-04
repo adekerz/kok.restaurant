@@ -30,6 +30,25 @@ export function EntryCard({ entry }: { entry: FeedEntry }) {
         {entry.note}
       </p>
 
+      {entry.photoUrl ? (
+        <a
+          href={entry.photoUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 block overflow-hidden rounded-md border border-line"
+        >
+          {/* Обычный img: ссылка подписана и живёт час, оптимизатор Next
+              кэшировал бы её дольше, чем она действительна. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={entry.photoUrl}
+            alt="Фото к записи"
+            loading="lazy"
+            className="max-h-64 w-full object-cover"
+          />
+        </a>
+      ) : null}
+
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
         {entry.tableCode ? (
           <span className="rounded border border-line-strong px-1.5 py-0.5 text-ink">

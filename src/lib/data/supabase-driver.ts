@@ -17,6 +17,10 @@ import type {
   TaskStatus,
 } from "./types";
 
+const PHOTO_BUCKET = "entry-photos";
+/** Ссылка живёт час: ленту столько не держат открытой. */
+const PHOTO_URL_TTL = 60 * 60;
+
 function asRole(value: string, staffId: string): Role {
   if (!isRole(value)) {
     throw new Error(`У сотрудника ${staffId} неизвестная роль «${value}»`);
@@ -155,7 +159,9 @@ export const supabaseDriver: DataDriver = {
 
     const entries = await db
       .from("entries")
-      .select("id, created_at, tags, note, table_code, needs_action, author_id")
+      .select(
+        "id, created_at, tags, note, table_code, needs_action, author_id, photo_path",
+      )
       .eq("shift_id", shiftId)
       .order("created_at", { ascending: false });
     if (entries.error) fail("лента записей", entries.error);
@@ -170,6 +176,21 @@ export const supabaseDriver: DataDriver = {
     if (authors.error) fail("авторы записей", authors.error);
     const names = new Map(authors.data.map((row) => [row.id, row.name]));
 
+    // Бакет закрытый: ссылки подписываем пачкой на время показа ленты.
+    const paths = entries.data
+      .map((row) => row.photo_path)
+      .filter((path): path is string => Boolean(path));
+    const links = new Map<string, string>();
+    if (paths.length > 0) {
+      const signed = await db.storage
+        .from(PHOTO_BUCKET)
+        .createSignedUrls(paths, PHOTO_URL_TTL);
+      if (signed.error) fail("ссылки на фото", signed.error);
+      for (const item of signed.data) {
+        if (item.path && item.signedUrl) links.set(item.path, item.signedUrl);
+      }
+    }
+
     return entries.data.map<FeedEntry>((row) => ({
       id: row.id,
       createdAt: row.created_at,
@@ -178,7 +199,20 @@ export const supabaseDriver: DataDriver = {
       tableCode: row.table_code,
       needsAction: row.needs_action,
       authorName: names.get(row.author_id) ?? "—",
+      photoUrl: row.photo_path ? (links.get(row.photo_path) ?? null) : null,
     }));
+  },
+
+  async uploadEntryPhoto({ bytes, contentType }) {
+    const extension = contentType === "image/webp" ? "webp" : "jpg";
+    const name = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${extension}`;
+
+    const { error } = await supabaseAdmin()
+      .storage.from(PHOTO_BUCKET)
+      .upload(name, bytes, { contentType, upsert: false });
+    if (error) fail("загрузка фото", error);
+
+    return name;
   },
 
   async createEntry(input: NewEntry) {
@@ -191,6 +225,7 @@ export const supabaseDriver: DataDriver = {
         note: input.note,
         table_code: input.tableCode,
         needs_action: input.needsAction,
+        photo_path: input.photoPath,
       })
       .select("id")
       .single();
