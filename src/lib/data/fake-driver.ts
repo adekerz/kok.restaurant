@@ -34,10 +34,10 @@ const shifts: Shift[] = [];
 const entries: (FeedEntry & { shiftId: string })[] = [];
 
 const tables: DiningTable[] = [
-  { code: "101", zone: "breakfast", sort: 101 },
+  { code: "101", zone: "restaurant", sort: 101 },
   { code: "110", zone: "restaurant", sort: 110 },
   { code: "119", zone: "restaurant", sort: 119 },
-  { code: "121", zone: "breakfast", sort: 121 },
+  { code: "121", zone: "restaurant", sort: 121 },
   { code: "201", zone: "lounge", sort: 201 },
   { code: "VIP 1", zone: "vip", sort: 301 },
   { code: "Бар", zone: "bar", sort: 400 },

@@ -15,12 +15,7 @@ export type StaffCredentials = StaffSummary & {
   lockedUntil: Date | null;
 };
 
-export type DiningTableZone =
-  | "restaurant"
-  | "breakfast"
-  | "lounge"
-  | "vip"
-  | "bar";
+export type DiningTableZone = "restaurant" | "lounge" | "vip" | "bar";
 
 export type DiningTable = {
   code: string;
