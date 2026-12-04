@@ -1,0 +1,82 @@
+/**
+ * Создание записи логбука.
+ *
+ * Отделено от server action и ничего не знает ни про формы, ни про cookie:
+ * на вход драйвер, пользователь и сырые значения. Поэтому правило «Объявление
+ * ставит только менеджер» проверяется тестами на сервере, а не наличием
+ * кнопки в интерфейсе.
+ */
+import { z } from "zod";
+
+import { ForbiddenError, can } from "@/lib/auth/policy";
+import type { SessionUser } from "@/lib/auth/token";
+import type { DataDriver } from "@/lib/data/types";
+import { shiftDateFor } from "@/lib/shift";
+import { ANNOUNCEMENT_TAG, ENTRY_TAGS } from "./tags";
+
+export const NOTE_MAX = 2000;
+
+const schema = z.object({
+  tags: z
+    .array(z.enum(ENTRY_TAGS))
+    .min(1, "Выберите хотя бы один тег")
+    .max(ENTRY_TAGS.length),
+  note: z
+    .string()
+    .trim()
+    .min(1, "Опишите, что случилось")
+    .max(NOTE_MAX, `Не длиннее ${NOTE_MAX} символов`),
+  tableCode: z.string().trim().min(1).max(32).nullable(),
+  needsAction: z.boolean(),
+});
+
+export type CreateEntryInput = z.input<typeof schema>;
+
+export type CreateEntryResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export async function createEntry(options: {
+  driver: DataDriver;
+  user: SessionUser;
+  input: unknown;
+  now?: Date;
+}): Promise<CreateEntryResult> {
+  const parsed = schema.safeParse(options.input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0].message };
+  }
+  const { tags, note, tableCode, needsAction } = parsed.data;
+
+  // Права проверяем до любого обращения к базе.
+  const action = tags.includes(ANNOUNCEMENT_TAG)
+    ? "entry:create_announcement"
+    : "entry:create";
+  if (!can(options.user.role, action)) {
+    return { ok: false, error: new ForbiddenError(action).message };
+  }
+
+  const { driver } = options;
+
+  if (tableCode !== null) {
+    const tables = await driver.listDiningTables();
+    if (!tables.some((table) => table.code === tableCode)) {
+      return { ok: false, error: "Такого стола нет" };
+    }
+  }
+
+  const shift = await driver.getOrCreateShift(
+    shiftDateFor(options.now ?? new Date()),
+  );
+
+  await driver.createEntry({
+    shiftId: shift.id,
+    authorId: options.user.id,
+    tags,
+    note,
+    tableCode,
+    needsAction,
+  });
+
+  return { ok: true };
+}

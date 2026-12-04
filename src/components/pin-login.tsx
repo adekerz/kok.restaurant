@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ROLE_LABELS } from "@/lib/auth/policy";
@@ -10,7 +9,6 @@ import type { StaffSummary } from "@/lib/data/types";
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 export function PinLogin({ staff }: { staff: StaffSummary[] }) {
-  const router = useRouter();
   const [selected, setSelected] = useState<StaffSummary | null>(null);
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -43,8 +41,9 @@ export function PinLogin({ staff }: { staff: StaffSummary[] }) {
       };
 
       if (result.status === "ok") {
-        router.replace("/");
-        router.refresh();
+        // Жёсткий переход, а не router.replace: экран входа вместе с
+        // введённым PIN не должен пережить вход в виде скрытого дерева.
+        window.location.assign("/");
         return;
       }
 

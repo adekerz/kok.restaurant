@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { EntryCard } from "@/components/entry-card";
 import { FilterChips, type FilterChip } from "@/components/filter-chips";
+import { NewEntrySheet } from "@/components/new-entry-sheet";
 import { ShiftHeader } from "@/components/shift-header";
 import { requireUser } from "@/lib/auth/guard";
 import type { FeedEntry } from "@/lib/data/types";
@@ -23,7 +24,7 @@ async function Feed({
   searchParams: PageProps<"/">["searchParams"];
 }) {
   // Сессию проверяем до чтения данных: proxy.ts лишь разворачивает по cookie.
-  await requireUser();
+  const user = await requireUser();
 
   const params = await searchParams;
   const onlyNeedsAction = params.needs === "1";
@@ -33,6 +34,7 @@ async function Feed({
   const db = await requestData();
   const shift = await db.getOrCreateShift(shiftDateFor(new Date()));
   const entries = await db.listEntries(shift.id);
+  const tables = await db.listDiningTables();
 
   const visible = entries.filter(
     (entry) =>
@@ -49,34 +51,38 @@ async function Feed({
     : visible;
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-4 pb-[calc(1rem+var(--safe-bottom))]">
-      <ShiftHeader shift={shift} total={entries.length} />
+    <>
+      <main className="flex flex-1 flex-col gap-4 px-4 py-4">
+        <ShiftHeader shift={shift} total={entries.length} />
 
-      <FilterChips chips={buildChips(entries, onlyNeedsAction, activeTag)} />
+        <FilterChips chips={buildChips(entries, onlyNeedsAction, activeTag)} />
 
-      {announcements.length > 0 ? (
-        <section
-          aria-label="Объявления"
-          className="flex flex-col gap-2 rounded-lg bg-accent-soft p-2"
-        >
-          {announcements.map((entry) => (
-            <EntryCard key={entry.id} entry={entry} />
-          ))}
-        </section>
-      ) : null}
+        {announcements.length > 0 ? (
+          <section
+            aria-label="Объявления"
+            className="flex flex-col gap-2 rounded-lg bg-accent-soft p-2"
+          >
+            {announcements.map((entry) => (
+              <EntryCard key={entry.id} entry={entry} />
+            ))}
+          </section>
+        ) : null}
 
-      {timeline.length === 0 && announcements.length === 0 ? (
-        <EmptyFeed filtered={!unfiltered} />
-      ) : (
-        <ol className="flex flex-col gap-2">
-          {timeline.map((entry) => (
-            <li key={entry.id}>
-              <EntryCard entry={entry} />
-            </li>
-          ))}
-        </ol>
-      )}
-    </main>
+        {timeline.length === 0 && announcements.length === 0 ? (
+          <EmptyFeed filtered={!unfiltered} />
+        ) : (
+          <ol className="flex flex-col gap-2">
+            {timeline.map((entry) => (
+              <li key={entry.id}>
+                <EntryCard entry={entry} />
+              </li>
+            ))}
+          </ol>
+        )}
+      </main>
+
+      <NewEntrySheet role={user.role} tables={tables} />
+    </>
   );
 }
 
