@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 
+import Link from "next/link";
+
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Wordmark } from "@/components/wordmark";
-import { ROLE_LABELS } from "@/lib/auth/policy";
+import { ROLE_LABELS, can } from "@/lib/auth/policy";
 import { requireUser } from "@/lib/auth/guard";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -35,7 +37,18 @@ async function CurrentUser() {
   return (
     <div className="min-w-0 flex-1 leading-tight">
       <p className="truncate text-sm font-medium">{user.name}</p>
-      <p className="truncate text-xs text-ink-muted">{ROLE_LABELS[user.role]}</p>
+      {can(user.role, "staff:manage") ? (
+        <Link
+          href="/admin/staff"
+          className="block truncate text-xs text-accent-ink underline-offset-2 hover:underline"
+        >
+          {ROLE_LABELS[user.role]} · Сотрудники
+        </Link>
+      ) : (
+        <p className="truncate text-xs text-ink-muted">
+          {ROLE_LABELS[user.role]}
+        </p>
+      )}
     </div>
   );
 }

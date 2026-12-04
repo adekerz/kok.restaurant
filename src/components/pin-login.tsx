@@ -41,8 +41,9 @@ export function PinLogin({ staff }: { staff: StaffSummary[] }) {
       };
 
       if (result.status === "ok") {
-        // Жёсткий переход, а не router.replace: экран входа вместе с
-        // введённым PIN не должен пережить вход в виде скрытого дерева.
+        // Жёсткий переход, а не router.replace: мягкая навигация оставляет
+        // экран входа вместе с введённым PIN в DOM скрытым поддеревом.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.assign("/");
         return;
       }
