@@ -23,6 +23,8 @@ export const FAKE_PINS = {
   waiter: "111111",
   manager: "222222",
   admin: "333333",
+  /** Отдельная учётка под проверку блокировки, чтобы не ломать остальные. */
+  lockout: "444444",
 } as const;
 
 type StaffRow = StaffCredentials & { active: boolean };
@@ -44,15 +46,17 @@ const tables: DiningTable[] = [
 let seeded: Promise<void> | undefined;
 
 async function seed() {
-  const [waiter, manager, admin] = await Promise.all([
+  const [waiter, manager, admin, lockout] = await Promise.all([
     hashPin(FAKE_PINS.waiter),
     hashPin(FAKE_PINS.manager),
     hashPin(FAKE_PINS.admin),
+    hashPin(FAKE_PINS.lockout),
   ]);
   staff.push(
     row("11111111-1111-4111-8111-111111111111", "Айгерим", "waiter", waiter),
     row("22222222-2222-4222-8222-222222222222", "Данияр", "manager", manager),
     row("33333333-3333-4333-8333-333333333333", "Админ", "admin", admin),
+    row("44444444-4444-4444-8444-444444444444", "Замок", "waiter", lockout),
   );
 }
 
