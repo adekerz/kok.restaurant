@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+/*
+ * Палитра из KOK GUIDELINE.pdf:
+ *   #351C18  тёмный серо-красно-коричневый
+ *   #CED8E2  светлый серый
+ *   #CBC5B7  пепельный
+ *   #A6C0D9  светло-синий
+ *
+ * Светло-синий на белом даёт контраст около 1.9:1, поэтому он работает только
+ * заливкой. Роль основного действия в светлой теме берёт фирменный коричневый,
+ * а для синего текста выведен затемнённый оттенок accent-ink.
+ */
+
+:root {
+  color-scheme: light;
+
+  --canvas: #faf9f7;
+  --surface: #ffffff;
+  --surface-sunken: #f2f0ec;
+
+  --ink: #2a1714;
+  --ink-muted: #6e605b;
+
+  --line: #e4dfd8;
+  --line-strong: #cbc5b7;
+
+  --primary: #351c18;
+  --on-primary: #ffffff;
+
+  --accent: #a6c0d9;
+  --accent-soft: #e8eef5;
+  --accent-ink: #2f5577;
+
+  --attention: #a1402f;
+  --attention-soft: #fbedea;
+
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --canvas: #171110;
+    --surface: #1f1817;
+    --surface-sunken: #241c1a;
+
+    --ink: #f0ebe6;
+    --ink-muted: #a79b95;
+
+    --line: #332a28;
+    --line-strong: #4a3e3a;
+
+    --primary: #a6c0d9;
+    --on-primary: #171110;
+
+    --accent: #a6c0d9;
+    --accent-soft: #23303c;
+    --accent-ink: #a6c0d9;
+
+    --attention: #e08a78;
+    --attention-soft: #3a211c;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #171110;
+  --surface: #1f1817;
+  --surface-sunken: #241c1a;
+
+  --ink: #f0ebe6;
+  --ink-muted: #a79b95;
+
+  --line: #332a28;
+  --line-strong: #4a3e3a;
+
+  --primary: #a6c0d9;
+  --on-primary: #171110;
+
+  --accent: #a6c0d9;
+  --accent-soft: #23303c;
+  --accent-ink: #a6c0d9;
+
+  --attention: #e08a78;
+  --attention-soft: #3a211c;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-attention: var(--attention);
+  --color-attention-soft: var(--attention-soft);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    /* Длинные слова и номера столов не должны растягивать страницу на 390 px. */
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 2px;
+  }
+
+  /* Время и счётчики не должны дёргаться при обновлении. */
+  time,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
