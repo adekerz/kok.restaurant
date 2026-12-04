@@ -1,0 +1,195 @@
+/**
+ * Драйвер в памяти для e2e-прогона.
+ *
+ * Включается только переменной KOK_DATA_DRIVER=fake и никогда не работает
+ * на Vercel — проверка в ./index.ts. Нужен, чтобы Playwright проверял вёрстку
+ * и сценарий входа, не трогая боевую базу и не оставляя в ней мусор.
+ */
+import { hashPin } from "@/lib/auth/pin";
+import { shiftDateFor } from "@/lib/shift";
+import type {
+  DataDriver,
+  DiningTable,
+  FeedEntry,
+  NewEntry,
+  NewStaff,
+  Shift,
+  StaffCredentials,
+  StaffSummary,
+} from "./types";
+
+/** Тестовые PIN. Боевых учётных записей здесь нет и быть не может. */
+export const FAKE_PINS = {
+  waiter: "111111",
+  manager: "222222",
+  admin: "333333",
+} as const;
+
+type StaffRow = StaffCredentials & { active: boolean };
+
+const staff: StaffRow[] = [];
+const shifts: Shift[] = [];
+const entries: (FeedEntry & { shiftId: string })[] = [];
+
+const tables: DiningTable[] = [
+  { code: "101", zone: "breakfast", sort: 101 },
+  { code: "110", zone: "restaurant", sort: 110 },
+  { code: "119", zone: "restaurant", sort: 119 },
+  { code: "121", zone: "breakfast", sort: 121 },
+  { code: "201", zone: "lounge", sort: 201 },
+  { code: "VIP 1", zone: "vip", sort: 301 },
+  { code: "Бар", zone: "bar", sort: 400 },
+];
+
+let seeded: Promise<void> | undefined;
+
+async function seed() {
+  const [waiter, manager, admin] = await Promise.all([
+    hashPin(FAKE_PINS.waiter),
+    hashPin(FAKE_PINS.manager),
+    hashPin(FAKE_PINS.admin),
+  ]);
+  staff.push(
+    row("11111111-1111-4111-8111-111111111111", "Айгерим", "waiter", waiter),
+    row("22222222-2222-4222-8222-222222222222", "Данияр", "manager", manager),
+    row("33333333-3333-4333-8333-333333333333", "Админ", "admin", admin),
+  );
+}
+
+function row(
+  id: string,
+  name: string,
+  role: StaffSummary["role"],
+  pinHash: string,
+): StaffRow {
+  return {
+    id,
+    name,
+    role,
+    pinHash,
+    failedAttempts: 0,
+    lockedUntil: null,
+    active: true,
+  };
+}
+
+async function ready() {
+  seeded ??= seed();
+  await seeded;
+}
+
+function find(staffId: string) {
+  return staff.find((candidate) => candidate.id === staffId);
+}
+
+function summary(value: StaffRow): StaffSummary {
+  return { id: value.id, name: value.name, role: value.role };
+}
+
+export const fakeDriver: DataDriver = {
+  async listLoginStaff() {
+    await ready();
+    return staff
+      .filter((candidate) => candidate.active)
+      .map(summary)
+      .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  },
+
+  async findCredentials(staffId) {
+    await ready();
+    const found = find(staffId);
+    if (!found || !found.active) return null;
+    return {
+      ...summary(found),
+      pinHash: found.pinHash,
+      failedAttempts: found.failedAttempts,
+      lockedUntil: found.lockedUntil,
+    };
+  },
+
+  async registerFailedAttempt(staffId, lockedUntil) {
+    await ready();
+    const found = find(staffId);
+    if (!found) return;
+    found.failedAttempts += 1;
+    found.lockedUntil = lockedUntil;
+  },
+
+  async clearFailedAttempts(staffId) {
+    await ready();
+    const found = find(staffId);
+    if (!found) return;
+    found.failedAttempts = 0;
+    found.lockedUntil = null;
+  },
+
+  async findStaff(staffId) {
+    await ready();
+    const found = find(staffId);
+    return found && found.active ? summary(found) : null;
+  },
+
+  async createStaff(input: NewStaff) {
+    await ready();
+    const created = row(
+      `99999999-9999-4999-8999-${String(staff.length).padStart(12, "0")}`,
+      input.name,
+      input.role,
+      input.pinHash,
+    );
+    staff.push(created);
+    return summary(created);
+  },
+
+  async listDiningTables() {
+    return [...tables];
+  },
+
+  async getOrCreateShift(shiftDate) {
+    const existing = shifts.find((shift) => shift.shiftDate === shiftDate);
+    if (existing) return existing;
+    const created: Shift = {
+      id: `shift-${shiftDate}`,
+      shiftDate,
+      booked: null,
+      walkins: null,
+    };
+    shifts.push(created);
+    return created;
+  },
+
+  async listEntries(shiftId) {
+    return entries
+      .filter((entry) => entry.shiftId === shiftId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((entry) => ({
+        id: entry.id,
+        createdAt: entry.createdAt,
+        tags: entry.tags,
+        note: entry.note,
+        tableCode: entry.tableCode,
+        needsAction: entry.needsAction,
+        authorName: entry.authorName,
+      }));
+  },
+
+  async createEntry(input: NewEntry) {
+    await ready();
+    const author = find(input.authorId);
+    entries.push({
+      id: `entry-${entries.length + 1}`,
+      shiftId: input.shiftId,
+      createdAt: new Date().toISOString(),
+      tags: input.tags,
+      note: input.note,
+      tableCode: input.tableCode,
+      needsAction: input.needsAction,
+      authorName: author?.name ?? "—",
+    });
+  },
+};
+
+/** Дата смены «сейчас» — удобно для e2e. */
+export function fakeCurrentShiftDate() {
+  return shiftDateFor(new Date());
+}
