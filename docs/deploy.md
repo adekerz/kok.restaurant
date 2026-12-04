@@ -17,24 +17,19 @@
 
 ## Шаги
 
-### 1. Репозиторий
+### 1. Репозиторий — готово
 
-Создать пустой приватный репозиторий `kok-logbook` в аккаунте `adekerz`
-(без README, .gitignore и лицензии): <https://github.com/new?name=kok-logbook>
-
-`origin` в локальном репозитории уже прописан, остаётся запушить:
-
-```bash
-git push -u origin main
-```
+Код лежит в <https://github.com/adekerz/kok.restaurant>, ветка `main`,
+`origin` прописан локально.
 
 ### 2. Подключение к Vercel
 
-GitHub-интеграция в аккаунте уже установлена и видит репозитории `adekerz`,
-поэтому достаточно связать проект с репозиторием в настройках Vercel
-(Settings → Git) либо выпустить деплой из источника `github:adekerz/kok-logbook@main`.
+Осталось связать проект с репозиторием: Vercel → проект `kok-logbook` →
+Settings → Git → Connect Git Repository → `adekerz/kok.restaurant`.
 
-После подключения пуш в `main` собирает production, ветки дают превью.
+GitHub-интеграция в аккаунте уже установлена и видит этот репозиторий.
+После подключения Vercel соберёт `main` в production, а ветки будут давать
+превью-деплои.
 
 ### 3. Сервисный ключ
 
