@@ -3,21 +3,23 @@
  *
  * Включается только переменной KOK_DATA_DRIVER=fake и никогда не работает
  * на Vercel — проверка в ./index.ts. Нужен, чтобы Playwright проверял вёрстку
- * и сценарий входа, не трогая боевую базу и не оставляя в ней мусор.
+ * и сценарии, не трогая боевую базу и не оставляя в ней мусор.
  */
 import { hashPin } from "@/lib/auth/pin";
 import { shiftDateFor } from "@/lib/shift";
 import type {
   DataDriver,
   DiningTable,
+  EntryEdit,
   FeedEntry,
   NewEntry,
   NewStaff,
   NewTask,
   Shift,
-  StaffCredentials,
+  StaffRecord,
   StaffSummary,
   Task,
+  TaskStatus,
 } from "./types";
 
 /** Тестовые PIN. Боевых учётных записей здесь нет и быть не может. */
@@ -29,12 +31,33 @@ export const FAKE_PINS = {
   lockout: "444444",
 } as const;
 
-type StaffRow = StaffCredentials & { active: boolean };
+type StaffRow = StaffRecord & { pinHash: string; failedAttempts: number };
+type EntryRow = FeedEntry & { shiftId: string; deletedAt: string | null };
 
-const staff: StaffRow[] = [];
-const shifts: Shift[] = [];
-const entries: (FeedEntry & { shiftId: string })[] = [];
-const tasks: Task[] = [];
+type Store = {
+  staff: StaffRow[];
+  shifts: Shift[];
+  entries: EntryRow[];
+  tasks: Task[];
+  seeded?: Promise<void>;
+};
+
+/**
+ * Состояние живёт в globalThis, а не в модуле.
+ *
+ * Next раскладывает страницы, server actions и route handlers по разным
+ * серверным бандлам, и у каждого оказывается своя копия модуля. Сотрудник,
+ * заведённый через server action, тогда не виден обработчику входа — именно
+ * на это наткнулся e2e-тест отключения.
+ */
+const store: Store = ((globalThis as Record<string, unknown>).__kokFakeStore ??= {
+  staff: [],
+  shifts: [],
+  entries: [],
+  tasks: [],
+}) as Store;
+
+const { staff, shifts, entries, tasks } = store;
 
 /** Однопиксельный PNG: драйверу в памяти негде взять настоящее фото. */
 const PLACEHOLDER_PHOTO =
@@ -49,8 +72,6 @@ const tables: DiningTable[] = [
   { code: "VIP 1", zone: "vip", sort: 301 },
   { code: "Бар", zone: "bar", sort: 400 },
 ];
-
-let seeded: Promise<void> | undefined;
 
 async function seed() {
   const [waiter, manager, admin, lockout] = await Promise.all([
@@ -85,8 +106,8 @@ function row(
 }
 
 async function ready() {
-  seeded ??= seed();
-  await seeded;
+  store.seeded ??= seed();
+  await store.seeded;
 }
 
 function find(staffId: string) {
@@ -97,6 +118,11 @@ function summary(value: StaffRow): StaffSummary {
   return { id: value.id, name: value.name, role: value.role };
 }
 
+function nameOf(staffId: string | null): string | null {
+  if (!staffId) return null;
+  return find(staffId)?.name ?? null;
+}
+
 export const fakeDriver: DataDriver = {
   async listLoginStaff() {
     await ready();
@@ -104,6 +130,23 @@ export const fakeDriver: DataDriver = {
       .filter((candidate) => candidate.active)
       .map(summary)
       .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  },
+
+  async listAllStaff() {
+    await ready();
+    return staff
+      .map((value) => ({
+        id: value.id,
+        name: value.name,
+        role: value.role,
+        active: value.active,
+        lockedUntil: value.lockedUntil,
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.active) - Number(a.active) ||
+          a.name.localeCompare(b.name, "ru"),
+      );
   },
 
   async findCredentials(staffId) {
@@ -152,6 +195,27 @@ export const fakeDriver: DataDriver = {
     return summary(created);
   },
 
+  async setStaffPin(staffId, pinHash) {
+    await ready();
+    const found = find(staffId);
+    if (!found) return;
+    found.pinHash = pinHash;
+    found.failedAttempts = 0;
+    found.lockedUntil = null;
+  },
+
+  async setStaffActive(staffId, active) {
+    await ready();
+    const found = find(staffId);
+    if (found) found.active = active;
+  },
+
+  async setStaffRole(staffId, role) {
+    await ready();
+    const found = find(staffId);
+    if (found) found.role = role;
+  },
+
   async listDiningTables() {
     return [...tables];
   },
@@ -169,20 +233,55 @@ export const fakeDriver: DataDriver = {
     return created;
   },
 
+  async setShiftCounts(shiftId, counts) {
+    const shift = shifts.find((candidate) => candidate.id === shiftId);
+    if (!shift) return;
+    shift.booked = counts.booked;
+    shift.walkins = counts.walkins;
+  },
+
   async listEntries(shiftId) {
+    await ready();
     return entries
-      .filter((entry) => entry.shiftId === shiftId)
+      .filter((entry) => entry.shiftId === shiftId && !entry.deletedAt)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map((entry) => ({
-        id: entry.id,
-        createdAt: entry.createdAt,
-        tags: entry.tags,
-        note: entry.note,
-        tableCode: entry.tableCode,
-        needsAction: entry.needsAction,
-        authorName: entry.authorName,
-        photoUrl: entry.photoUrl,
-      }));
+      .map((entry) => {
+        const task = tasks.find((item) => item.sourceEntryId === entry.id);
+        return {
+          id: entry.id,
+          createdAt: entry.createdAt,
+          editedAt: entry.editedAt,
+          tag: entry.tag,
+          note: entry.note,
+          tableCode: entry.tableCode,
+          authorId: entry.authorId,
+          authorName: entry.authorName,
+          photoUrl: entry.photoUrl,
+          task: task
+            ? {
+                id: task.id,
+                status: task.status,
+                closedByName: task.closedByName,
+              }
+            : null,
+        };
+      });
+  },
+
+  async findEntry(entryId) {
+    const entry = entries.find((candidate) => candidate.id === entryId);
+    if (!entry) return null;
+    return {
+      id: entry.id,
+      authorId: entry.authorId,
+      createdAt: entry.createdAt,
+      deletedAt: entry.deletedAt,
+    };
+  },
+
+  async uploadEntryPhoto({ contentType }) {
+    const extension = contentType === "image/webp" ? "webp" : "jpg";
+    return `fake/${Date.now()}.${extension}`;
   },
 
   async createEntry(input: NewEntry) {
@@ -193,27 +292,32 @@ export const fakeDriver: DataDriver = {
       id,
       shiftId: input.shiftId,
       createdAt: new Date().toISOString(),
-      tags: input.tags,
+      editedAt: null,
+      deletedAt: null,
+      tag: input.tag,
       note: input.note,
       tableCode: input.tableCode,
-      needsAction: input.needsAction,
+      authorId: input.authorId,
       authorName: author?.name ?? "—",
       // Настоящего хранилища в тестах нет: показываем крошечную заглушку.
       photoUrl: input.photoPath ? PLACEHOLDER_PHOTO : null,
+      task: null,
     });
     return id;
   },
 
-  async uploadEntryPhoto({ contentType }) {
-    const extension = contentType === "image/webp" ? "webp" : "jpg";
-    return `fake/${Date.now()}.${extension}`;
+  async updateEntry(entryId, edit: EntryEdit) {
+    const entry = entries.find((candidate) => candidate.id === entryId);
+    if (!entry) return;
+    entry.tag = edit.tag;
+    entry.note = edit.note;
+    entry.tableCode = edit.tableCode;
+    entry.editedAt = new Date().toISOString();
   },
 
-  async setShiftCounts(shiftId, counts) {
-    const shift = shifts.find((candidate) => candidate.id === shiftId);
-    if (!shift) return;
-    shift.booked = counts.booked;
-    shift.walkins = counts.walkins;
+  async softDeleteEntry(entryId) {
+    const entry = entries.find((candidate) => candidate.id === entryId);
+    if (entry) entry.deletedAt = new Date().toISOString();
   },
 
   async listTasks() {
@@ -229,15 +333,19 @@ export const fakeDriver: DataDriver = {
       note: input.note,
       createdAt: new Date().toISOString(),
       closedAt: null,
+      closedByName: null,
       sourceEntryId: input.sourceEntryId,
     });
   },
 
-  async setTaskStatus(taskId, status) {
+  async setTaskStatus(taskId, status: TaskStatus, byStaffId) {
+    await ready();
     const task = tasks.find((candidate) => candidate.id === taskId);
     if (!task) return;
+    const done = status === "done";
     task.status = status;
-    task.closedAt = status === "done" ? new Date().toISOString() : null;
+    task.closedAt = done ? new Date().toISOString() : null;
+    task.closedByName = done ? nameOf(byStaffId) : null;
   },
 };
 

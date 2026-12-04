@@ -32,10 +32,17 @@ const waiter: SessionUser = {
 const manager: SessionUser = { ...waiter, name: "Данияр", role: "manager" };
 
 const valid = {
-  tags: ["Сервис"],
+  tag: "Сервис",
   note: "Долгая подача горячего",
   tableCode: "110",
   needsAction: true,
+};
+
+const announcement = {
+  tag: "Объявление",
+  note: "Завтра лайнап в 12:30",
+  tableCode: null,
+  needsAction: false,
 };
 
 describe("createEntry", () => {
@@ -47,7 +54,7 @@ describe("createEntry", () => {
     expect(driver.createEntry).toHaveBeenCalledWith({
       shiftId: "shift-1",
       authorId: waiter.id,
-      tags: ["Сервис"],
+      tag: "Сервис",
       note: "Долгая подача горячего",
       tableCode: "110",
       needsAction: true,
@@ -60,7 +67,7 @@ describe("createEntry", () => {
     const result = await createEntry({
       driver,
       user: waiter,
-      input: { ...valid, tags: ["Объявление"], tableCode: null },
+      input: announcement,
     });
 
     expect(result.ok).toBe(false);
@@ -68,28 +75,43 @@ describe("createEntry", () => {
     expect(driver.getOrCreateShift).not.toHaveBeenCalled();
   });
 
-  it("не даёт официанту спрятать объявление среди других тегов", async () => {
-    const driver = makeDriver();
-    const result = await createEntry({
-      driver,
-      user: waiter,
-      input: { ...valid, tags: ["Сервис", "Объявление"] },
-    });
-
-    expect(result.ok).toBe(false);
-    expect(driver.createEntry).not.toHaveBeenCalled();
-  });
-
   it("разрешает объявление менеджеру", async () => {
     const driver = makeDriver();
     const result = await createEntry({
       driver,
       user: manager,
-      input: { ...valid, tags: ["Объявление"], tableCode: null },
+      input: announcement,
     });
 
     expect(result).toEqual({ ok: true });
     expect(driver.createEntry).toHaveBeenCalled();
+  });
+
+  it("у объявления не бывает стола", async () => {
+    const driver = makeDriver();
+    const result = await createEntry({
+      driver,
+      user: manager,
+      input: { ...announcement, tableCode: "110" },
+    });
+
+    expect(result).toEqual({ ok: false, error: "У объявления не бывает стола" });
+    expect(driver.createEntry).not.toHaveBeenCalled();
+  });
+
+  it("объявление не может требовать действий", async () => {
+    const driver = makeDriver();
+    const result = await createEntry({
+      driver,
+      user: manager,
+      input: { ...announcement, needsAction: true },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Объявление не может требовать действий",
+    });
+    expect(driver.createEntry).not.toHaveBeenCalled();
   });
 
   it("относит запись к смене по правилу границы", async () => {
@@ -104,9 +126,10 @@ describe("createEntry", () => {
     expect(driver.getOrCreateShift).toHaveBeenCalledWith("2026-12-04");
   });
 
-  it.each([
-    [{ ...valid, tags: [] }, "без тегов"],
-    [{ ...valid, tags: ["Погода"] }, "с неизвестным тегом"],
+  it.each<[unknown, string]>([
+    [{ ...valid, tag: "" }, "без тега"],
+    [{ ...valid, tag: "Погода" }, "с неизвестным тегом"],
+    [{ ...valid, tag: ["Сервис"] }, "со списком вместо тега"],
     [{ ...valid, note: "   " }, "с пустым текстом"],
     [{ ...valid, note: "x".repeat(NOTE_MAX + 1) }, "со слишком длинным текстом"],
     [{ ...valid, tableCode: "999" }, "с несуществующим столом"],
@@ -179,7 +202,7 @@ describe("createEntry", () => {
     );
   });
 
-  it.each([
+  it.each<[{ bytes: ArrayBuffer; contentType: string }, string]>([
     [{ bytes: new ArrayBuffer(16), contentType: "image/gif" }, "чужой формат"],
     [
       { bytes: new ArrayBuffer(PHOTO_MAX_BYTES + 1), contentType: "image/jpeg" },
@@ -199,7 +222,7 @@ describe("createEntry", () => {
     const result = await createEntry({
       driver,
       user: waiter,
-      input: { ...valid, tags: ["Стоп-лист"], tableCode: null },
+      input: { ...valid, tag: "Стоп-лист", tableCode: null },
     });
     expect(result).toEqual({ ok: true });
     expect(driver.listDiningTables).not.toHaveBeenCalled();

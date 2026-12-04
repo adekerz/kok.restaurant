@@ -2,9 +2,9 @@
  * Создание записи логбука.
  *
  * Отделено от server action и ничего не знает ни про формы, ни про cookie:
- * на вход драйвер, пользователь и сырые значения. Поэтому правило «Объявление
- * ставит только менеджер» проверяется тестами на сервере, а не наличием
- * кнопки в интерфейсе.
+ * на вход драйвер, пользователь и сырые значения. Поэтому правила —
+ * «Объявление ставит только менеджер», «у объявления нет стола» —
+ * проверяются тестами на сервере, а не наличием кнопки в интерфейсе.
  */
 import { z } from "zod";
 
@@ -25,11 +25,8 @@ export type EntryPhoto = {
   contentType: string;
 };
 
-const schema = z.object({
-  tags: z
-    .array(z.enum(ENTRY_TAGS))
-    .min(1, "Выберите хотя бы один тег")
-    .max(ENTRY_TAGS.length),
+export const entryFields = z.object({
+  tag: z.enum(ENTRY_TAGS, { message: "Выберите тег" }),
   note: z
     .string()
     .trim()
@@ -39,11 +36,22 @@ const schema = z.object({
   needsAction: z.boolean(),
 });
 
-export type CreateEntryInput = z.input<typeof schema>;
+export type CreateEntryResult = { ok: true } | { ok: false; error: string };
 
-export type CreateEntryResult =
-  | { ok: true }
-  | { ok: false; error: string };
+/**
+ * Объявление — сообщение всей смене, а не происшествие за столом.
+ * То же правило закреплено check-ограничением в базе.
+ */
+export function announcementProblem(fields: {
+  tag: string;
+  tableCode: string | null;
+  needsAction: boolean;
+}): string | null {
+  if (fields.tag !== ANNOUNCEMENT_TAG) return null;
+  if (fields.tableCode !== null) return "У объявления не бывает стола";
+  if (fields.needsAction) return "Объявление не может требовать действий";
+  return null;
+}
 
 export async function createEntry(options: {
   driver: DataDriver;
@@ -52,19 +60,21 @@ export async function createEntry(options: {
   photo?: EntryPhoto | null;
   now?: Date;
 }): Promise<CreateEntryResult> {
-  const parsed = schema.safeParse(options.input);
+  const parsed = entryFields.safeParse(options.input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message };
   }
-  const { tags, note, tableCode, needsAction } = parsed.data;
+  const { tag, note, tableCode, needsAction } = parsed.data;
 
   // Права проверяем до любого обращения к базе.
-  const action = tags.includes(ANNOUNCEMENT_TAG)
-    ? "entry:create_announcement"
-    : "entry:create";
+  const action =
+    tag === ANNOUNCEMENT_TAG ? "entry:create_announcement" : "entry:create";
   if (!can(options.user.role, action)) {
     return { ok: false, error: new ForbiddenError(action).message };
   }
+
+  const problem = announcementProblem({ tag, tableCode, needsAction });
+  if (problem) return { ok: false, error: problem };
 
   const { driver } = options;
 
@@ -96,19 +106,19 @@ export async function createEntry(options: {
   const entryId = await driver.createEntry({
     shiftId: shift.id,
     authorId: options.user.id,
-    tags,
+    tag,
     note,
     tableCode,
     needsAction,
     photoPath,
   });
 
-  // Запись с флагом превращается в задачу: задачи не привязаны к смене,
-  // поэтому переносятся на следующую сами собой.
+  // Запись с флагом превращается в задачу. Задача — единственный источник
+  // статуса: лента читает его оттуда, а не из флага записи.
   if (needsAction) {
     await driver.createTask({
       title: taskTitle(note),
-      category: tags[0],
+      category: tag,
       note: tableCode ? `Стол ${tableCode}` : null,
       sourceEntryId: entryId,
       createdBy: options.user.id,

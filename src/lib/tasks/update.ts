@@ -34,6 +34,10 @@ export async function updateTaskStatus(options: {
     return { ok: false, error: parsed.error.issues[0].message };
   }
 
-  await options.driver.setTaskStatus(parsed.data.taskId, parsed.data.status);
+  await options.driver.setTaskStatus(
+    parsed.data.taskId,
+    parsed.data.status,
+    options.user.id,
+  );
   return { ok: true };
 }

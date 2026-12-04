@@ -7,6 +7,12 @@ export type StaffSummary = {
   role: Role;
 };
 
+/** Сотрудник в админке: нужен ещё признак «работает». */
+export type StaffRecord = StaffSummary & {
+  active: boolean;
+  lockedUntil: Date | null;
+};
+
 /** Полная запись сотрудника — только для обработчика входа. */
 export type StaffCredentials = StaffSummary & {
   pinHash: string;
@@ -31,29 +37,58 @@ export type Shift = {
   walkins: number | null;
 };
 
+export type TaskStatus = "open" | "in_progress" | "done";
+
+/** Задача считается открытой, пока не закрыта. Один предикат на всё приложение. */
+export function isTaskOpen(status: TaskStatus): boolean {
+  return status !== "done";
+}
+
+/** Состояние задачи, привязанной к записи. Единственный источник статуса. */
+export type EntryTask = {
+  id: string;
+  status: TaskStatus;
+  closedByName: string | null;
+};
+
 export type FeedEntry = {
   id: string;
   createdAt: string;
-  tags: string[];
+  editedAt: string | null;
+  tag: string;
   note: string;
   tableCode: string | null;
-  needsAction: boolean;
+  authorId: string;
   authorName: string;
   /** Подписанная ссылка на фото: бакет закрытый, прямых ссылок нет. */
   photoUrl: string | null;
+  /** null — запись не требовала действий. */
+  task: EntryTask | null;
 };
 
 export type NewEntry = {
   shiftId: string;
   authorId: string;
-  tags: string[];
+  tag: string;
   note: string;
   tableCode: string | null;
   needsAction: boolean;
   photoPath: string | null;
 };
 
-export type TaskStatus = "open" | "in_progress" | "done";
+export type EntryEdit = {
+  tag: string;
+  note: string;
+  tableCode: string | null;
+};
+
+/** Запись в том виде, в каком её проверяют права: без лишних join. */
+export type EntryOwnership = {
+  id: string;
+  authorId: string;
+  createdAt: string;
+  deletedAt: string | null;
+};
 
 export type Task = {
   id: string;
@@ -63,6 +98,7 @@ export type Task = {
   note: string | null;
   createdAt: string;
   closedAt: string | null;
+  closedByName: string | null;
   sourceEntryId: string | null;
 };
 
@@ -87,6 +123,8 @@ export type NewStaff = {
  */
 export interface DataDriver {
   listLoginStaff(): Promise<StaffSummary[]>;
+  /** Все сотрудники, включая отключённых: нужно админке. */
+  listAllStaff(): Promise<StaffRecord[]>;
   findCredentials(staffId: string): Promise<StaffCredentials | null>;
   registerFailedAttempt(
     staffId: string,
@@ -96,6 +134,9 @@ export interface DataDriver {
   clearFailedAttempts(staffId: string): Promise<void>;
   findStaff(staffId: string): Promise<StaffSummary | null>;
   createStaff(input: NewStaff): Promise<StaffSummary>;
+  setStaffPin(staffId: string, pinHash: string): Promise<void>;
+  setStaffActive(staffId: string, active: boolean): Promise<void>;
+  setStaffRole(staffId: string, role: Role): Promise<void>;
 
   listDiningTables(): Promise<DiningTable[]>;
   getOrCreateShift(shiftDate: string): Promise<Shift>;
@@ -103,7 +144,9 @@ export interface DataDriver {
     shiftId: string,
     counts: { booked: number | null; walkins: number | null },
   ): Promise<void>;
+
   listEntries(shiftId: string): Promise<FeedEntry[]>;
+  findEntry(entryId: string): Promise<EntryOwnership | null>;
   /** Кладёт сжатый снимок в закрытый бакет и возвращает путь к нему. */
   uploadEntryPhoto(file: {
     bytes: ArrayBuffer;
@@ -111,8 +154,14 @@ export interface DataDriver {
   }): Promise<string>;
   /** Возвращает идентификатор созданной записи: из неё растёт задача. */
   createEntry(input: NewEntry): Promise<string>;
+  updateEntry(entryId: string, edit: EntryEdit): Promise<void>;
+  softDeleteEntry(entryId: string, byStaffId: string): Promise<void>;
 
   listTasks(): Promise<Task[]>;
   createTask(input: NewTask): Promise<void>;
-  setTaskStatus(taskId: string, status: TaskStatus): Promise<void>;
+  setTaskStatus(
+    taskId: string,
+    status: TaskStatus,
+    byStaffId: string,
+  ): Promise<void>;
 }

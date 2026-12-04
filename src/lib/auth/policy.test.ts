@@ -17,8 +17,11 @@ import {
 const EXPECTED: Record<Action, Record<Role, boolean>> = {
   "entry:create": { waiter: true, manager: true, admin: true },
   "entry:create_announcement": { waiter: false, manager: true, admin: true },
+  "entry:edit_own": { waiter: true, manager: true, admin: true },
+  "entry:delete_any": { waiter: false, manager: true, admin: true },
   "shift:set_counts": { waiter: false, manager: true, admin: true },
   "task:update": { waiter: false, manager: true, admin: true },
+  "report:export": { waiter: false, manager: true, admin: true },
   "staff:manage": { waiter: false, manager: false, admin: true },
 };
 

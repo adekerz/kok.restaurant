@@ -14,11 +14,17 @@ export const ACTIONS = [
   "entry:create",
   /** Запись с тегом «Объявление» — закрепляется наверху ленты. */
   "entry:create_announcement",
+  /** Править свою запись в течение окна после создания. */
+  "entry:edit_own",
+  /** Убрать любую запись из ленты. */
+  "entry:delete_any",
   /** Проставить «по броням» и «без брони» в шапке смены. */
   "shift:set_counts",
   /** Менять статус задачи, в том числе закрывать её. */
   "task:update",
-  /** Заводить сотрудников и выдавать PIN. */
+  /** Скопировать отчёт смены для рабочей группы. */
+  "report:export",
+  /** Заводить сотрудников, выдавать PIN, менять роль и отключать. */
   "staff:manage",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -26,9 +32,13 @@ export type Action = (typeof ACTIONS)[number];
 const PERMISSIONS: Record<Action, readonly Role[]> = {
   "entry:create": ["waiter", "manager", "admin"],
   "entry:create_announcement": ["manager", "admin"],
+  // Своё можно поправить всем; чужое — никому, это проверяется отдельно.
+  "entry:edit_own": ["waiter", "manager", "admin"],
+  "entry:delete_any": ["manager", "admin"],
   "shift:set_counts": ["manager", "admin"],
   // Все проблемы получает менеджер: отдельных ролей-исполнителей нет.
   "task:update": ["manager", "admin"],
+  "report:export": ["manager", "admin"],
   "staff:manage": ["admin"],
 };
 

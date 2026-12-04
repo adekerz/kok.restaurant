@@ -72,7 +72,10 @@ export type Database = {
           author_id: string
           category: string | null
           created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
           dish: string | null
+          edited_at: string | null
           id: string
           mood: string | null
           needs_action: boolean
@@ -80,13 +83,16 @@ export type Database = {
           photo_path: string | null
           shift_id: string
           table_code: string | null
-          tags: string[]
+          tag: string
         }
         Insert: {
           author_id: string
           category?: string | null
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           dish?: string | null
+          edited_at?: string | null
           id?: string
           mood?: string | null
           needs_action?: boolean
@@ -94,13 +100,16 @@ export type Database = {
           photo_path?: string | null
           shift_id: string
           table_code?: string | null
-          tags?: string[]
+          tag: string
         }
         Update: {
           author_id?: string
           category?: string | null
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           dish?: string | null
+          edited_at?: string | null
           id?: string
           mood?: string | null
           needs_action?: boolean
@@ -108,7 +117,7 @@ export type Database = {
           photo_path?: string | null
           shift_id?: string
           table_code?: string | null
-          tags?: string[]
+          tag?: string
         }
         Relationships: []
       }
@@ -179,6 +188,7 @@ export type Database = {
         Row: {
           category: string
           closed_at: string | null
+          closed_by: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -190,6 +200,7 @@ export type Database = {
         Insert: {
           category: string
           closed_at?: string | null
+          closed_by?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -201,6 +212,7 @@ export type Database = {
         Update: {
           category?: string
           closed_at?: string | null
+          closed_by?: string | null
           created_at?: string
           created_by?: string | null
           id?: string

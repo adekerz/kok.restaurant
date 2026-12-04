@@ -21,7 +21,11 @@ describe("updateTaskStatus", () => {
     const result = await updateTaskStatus({ driver, user: user(role), input });
 
     expect(result).toEqual({ ok: true });
-    expect(driver.setTaskStatus).toHaveBeenCalledWith("task-1", "done");
+    expect(driver.setTaskStatus).toHaveBeenCalledWith(
+      "task-1",
+      "done",
+      "someone",
+    );
   });
 
   it("официант не может менять статус и до базы не доходит", async () => {

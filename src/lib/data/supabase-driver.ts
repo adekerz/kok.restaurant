@@ -6,12 +6,14 @@ import type {
   DataDriver,
   DiningTable,
   DiningTableZone,
+  EntryEdit,
   FeedEntry,
   NewEntry,
   NewStaff,
   NewTask,
   Shift,
   StaffCredentials,
+  StaffRecord,
   StaffSummary,
   Task,
   TaskStatus,
@@ -32,6 +34,19 @@ function fail(action: string, error: { message: string }): never {
   throw new Error(`Supabase: ${action} — ${error.message}`);
 }
 
+/** Имена сотрудников по идентификаторам — одним запросом. */
+async function staffNames(ids: string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return new Map();
+
+  const { data, error } = await supabaseAdmin()
+    .from("staff")
+    .select("id, name")
+    .in("id", unique);
+  if (error) fail("имена сотрудников", error);
+  return new Map(data.map((row) => [row.id, row.name]));
+}
+
 export const supabaseDriver: DataDriver = {
   async listLoginStaff() {
     const { data, error } = await supabaseAdmin()
@@ -44,6 +59,22 @@ export const supabaseDriver: DataDriver = {
       id: row.id,
       name: row.name,
       role: asRole(row.role, row.id),
+    }));
+  },
+
+  async listAllStaff() {
+    const { data, error } = await supabaseAdmin()
+      .from("staff")
+      .select("id, name, role, active, locked_until")
+      .order("active", { ascending: false })
+      .order("name");
+    if (error) fail("список сотрудников", error);
+    return data.map<StaffRecord>((row) => ({
+      id: row.id,
+      name: row.name,
+      role: asRole(row.role, row.id),
+      active: row.active,
+      lockedUntil: row.locked_until ? new Date(row.locked_until) : null,
     }));
   },
 
@@ -105,6 +136,31 @@ export const supabaseDriver: DataDriver = {
     return { id: data.id, name: data.name, role: asRole(data.role, data.id) };
   },
 
+  async setStaffPin(staffId, pinHash) {
+    // Новый PIN снимает и блокировку: иначе человек не войдёт ещё 15 минут.
+    const { error } = await supabaseAdmin()
+      .from("staff")
+      .update({ pin_hash: pinHash, failed_attempts: 0, locked_until: null })
+      .eq("id", staffId);
+    if (error) fail("смена PIN", error);
+  },
+
+  async setStaffActive(staffId, active) {
+    const { error } = await supabaseAdmin()
+      .from("staff")
+      .update({ active })
+      .eq("id", staffId);
+    if (error) fail("отключение сотрудника", error);
+  },
+
+  async setStaffRole(staffId, role) {
+    const { error } = await supabaseAdmin()
+      .from("staff")
+      .update({ role })
+      .eq("id", staffId);
+    if (error) fail("смена роли", error);
+  },
+
   async listDiningTables() {
     const { data, error } = await supabaseAdmin()
       .from("dining_tables")
@@ -127,9 +183,7 @@ export const supabaseDriver: DataDriver = {
       .eq("shift_date", shiftDate)
       .maybeSingle();
     if (existing.error) fail("поиск смены", existing.error);
-    if (existing.data) {
-      return toShift(existing.data);
-    }
+    if (existing.data) return toShift(existing.data);
 
     const created = await db
       .from("shifts")
@@ -148,10 +202,16 @@ export const supabaseDriver: DataDriver = {
       if (!retry.data) fail("создание смены", created.error);
       return toShift(retry.data);
     }
-    if (!created.data) {
-      throw new Error("Смена не создалась и не нашлась");
-    }
+    if (!created.data) throw new Error("Смена не создалась и не нашлась");
     return toShift(created.data);
+  },
+
+  async setShiftCounts(shiftId, counts) {
+    const { error } = await supabaseAdmin()
+      .from("shifts")
+      .update({ booked: counts.booked, walkins: counts.walkins })
+      .eq("id", shiftId);
+    if (error) fail("счётчики смены", error);
   },
 
   async listEntries(shiftId) {
@@ -160,21 +220,35 @@ export const supabaseDriver: DataDriver = {
     const entries = await db
       .from("entries")
       .select(
-        "id, created_at, tags, note, table_code, needs_action, author_id, photo_path",
+        "id, created_at, edited_at, tag, note, table_code, author_id, photo_path",
       )
       .eq("shift_id", shiftId)
+      .is("deleted_at", null)
       .order("created_at", { ascending: false });
     if (entries.error) fail("лента записей", entries.error);
     if (entries.data.length === 0) return [];
 
-    // Отдельный запрос вместо связи: сотрудников единицы, а join усложнил бы
-    // типизацию без выигрыша.
-    const authors = await db
-      .from("staff")
-      .select("id, name")
-      .in("id", [...new Set(entries.data.map((row) => row.author_id))]);
-    if (authors.error) fail("авторы записей", authors.error);
-    const names = new Map(authors.data.map((row) => [row.id, row.name]));
+    // Статус «требует действий» живёт в задаче, а не во флаге записи:
+    // иначе закрытая задача продолжала бы подсвечивать карточку.
+    const tasks = await db
+      .from("tasks")
+      .select("id, status, closed_by, source_entry_id")
+      .in(
+        "source_entry_id",
+        entries.data.map((row) => row.id),
+      );
+    if (tasks.error) fail("задачи записей", tasks.error);
+
+    const names = await staffNames([
+      ...entries.data.map((row) => row.author_id),
+      ...tasks.data.map((row) => row.closed_by).filter((id): id is string => !!id),
+    ]);
+
+    const taskByEntry = new Map(
+      tasks.data
+        .filter((row) => row.source_entry_id)
+        .map((row) => [row.source_entry_id as string, row]),
+    );
 
     // Бакет закрытый: ссылки подписываем пачкой на время показа ленты.
     const paths = entries.data
@@ -191,16 +265,45 @@ export const supabaseDriver: DataDriver = {
       }
     }
 
-    return entries.data.map<FeedEntry>((row) => ({
-      id: row.id,
-      createdAt: row.created_at,
-      tags: row.tags,
-      note: row.note ?? "",
-      tableCode: row.table_code,
-      needsAction: row.needs_action,
-      authorName: names.get(row.author_id) ?? "—",
-      photoUrl: row.photo_path ? (links.get(row.photo_path) ?? null) : null,
-    }));
+    return entries.data.map<FeedEntry>((row) => {
+      const task = taskByEntry.get(row.id);
+      return {
+        id: row.id,
+        createdAt: row.created_at,
+        editedAt: row.edited_at,
+        tag: row.tag,
+        note: row.note ?? "",
+        tableCode: row.table_code,
+        authorId: row.author_id,
+        authorName: names.get(row.author_id) ?? "—",
+        photoUrl: row.photo_path ? (links.get(row.photo_path) ?? null) : null,
+        task: task
+          ? {
+              id: task.id,
+              status: task.status as TaskStatus,
+              closedByName: task.closed_by
+                ? (names.get(task.closed_by) ?? null)
+                : null,
+            }
+          : null,
+      };
+    });
+  },
+
+  async findEntry(entryId) {
+    const { data, error } = await supabaseAdmin()
+      .from("entries")
+      .select("id, author_id, created_at, deleted_at")
+      .eq("id", entryId)
+      .maybeSingle();
+    if (error) fail("поиск записи", error);
+    if (!data) return null;
+    return {
+      id: data.id,
+      authorId: data.author_id,
+      createdAt: data.created_at,
+      deletedAt: data.deleted_at,
+    };
   },
 
   async uploadEntryPhoto({ bytes, contentType }) {
@@ -221,7 +324,7 @@ export const supabaseDriver: DataDriver = {
       .insert({
         shift_id: input.shiftId,
         author_id: input.authorId,
-        tags: input.tags,
+        tag: input.tag,
         note: input.note,
         table_code: input.tableCode,
         needs_action: input.needsAction,
@@ -233,22 +336,42 @@ export const supabaseDriver: DataDriver = {
     return data.id;
   },
 
-  async setShiftCounts(shiftId, counts) {
+  async updateEntry(entryId, edit: EntryEdit) {
     const { error } = await supabaseAdmin()
-      .from("shifts")
-      .update({ booked: counts.booked, walkins: counts.walkins })
-      .eq("id", shiftId);
-    if (error) fail("счётчики смены", error);
+      .from("entries")
+      .update({
+        tag: edit.tag,
+        note: edit.note,
+        table_code: edit.tableCode,
+        edited_at: new Date().toISOString(),
+      })
+      .eq("id", entryId);
+    if (error) fail("правка записи", error);
+  },
+
+  async softDeleteEntry(entryId, byStaffId) {
+    const { error } = await supabaseAdmin()
+      .from("entries")
+      .update({ deleted_at: new Date().toISOString(), deleted_by: byStaffId })
+      .eq("id", entryId);
+    if (error) fail("удаление записи", error);
   },
 
   async listTasks() {
     // Задачи не привязаны к смене и поэтому переносятся сами собой:
-    // открытые сверху, внутри — от старых к новым, чтобы залежавшееся было видно.
+    // от старых к новым, чтобы залежавшееся было видно.
     const { data, error } = await supabaseAdmin()
       .from("tasks")
-      .select("id, title, category, status, note, created_at, closed_at, source_entry_id")
+      .select(
+        "id, title, category, status, note, created_at, closed_at, closed_by, source_entry_id",
+      )
       .order("created_at", { ascending: true });
     if (error) fail("список задач", error);
+
+    const names = await staffNames(
+      data.map((row) => row.closed_by).filter((id): id is string => !!id),
+    );
+
     return data.map<Task>((row) => ({
       id: row.id,
       title: row.title,
@@ -257,6 +380,7 @@ export const supabaseDriver: DataDriver = {
       note: row.note,
       createdAt: row.created_at,
       closedAt: row.closed_at,
+      closedByName: row.closed_by ? (names.get(row.closed_by) ?? null) : null,
       sourceEntryId: row.source_entry_id,
     }));
   },
@@ -272,12 +396,14 @@ export const supabaseDriver: DataDriver = {
     if (error) fail("создание задачи", error);
   },
 
-  async setTaskStatus(taskId, status) {
+  async setTaskStatus(taskId, status, byStaffId) {
+    const done = status === "done";
     const { error } = await supabaseAdmin()
       .from("tasks")
       .update({
         status,
-        closed_at: status === "done" ? new Date().toISOString() : null,
+        closed_at: done ? new Date().toISOString() : null,
+        closed_by: done ? byStaffId : null,
       })
       .eq("id", taskId);
     if (error) fail("статус задачи", error);
