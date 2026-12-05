@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ENTRY_TAGS, TABLELESS_TAGS } from "@/lib/entries/tags";
+import { DEFAULT_TAGS } from "@/lib/entries/tags";
 
 export const metadata: Metadata = { title: "Правила" };
 
@@ -11,23 +11,30 @@ const SCHEDULE = [
   ["Закрытие", "01:00, по пятницам и субботам 02:00"],
 ];
 
-const TAG_HINTS: Partial<Record<(typeof ENTRY_TAGS)[number], string>> = {
-  Гости: "Пожелания, жалобы и ситуации в зале",
-  Блюдо: "Качество, подача, возврат",
-  Оборудование: "Что сломалось или работает не так",
-  Сервис: "Скорость, ошибки в обслуживании",
+/** Подсказки к исходному набору тегов. Админ может добавить свои — тогда без подсказки. */
+const TAG_HINTS: Record<(typeof DEFAULT_TAGS)[number], string> = {
+  ДР: "День рождения или другой праздник за столом",
+  VIP: "Гости, которых знает руководство, VIP 1 и VIP 2",
+  "Гость отеля": "Живёт в Diplomat — важно для счёта и сервиса",
+  Комплимент: "Что подарили и почему. Только после согласования с менеджером",
+  Жалоба: "Гость остался недоволен — что именно и что сделали",
+  Похвала: "Что гостю понравилось и кого он отметил",
+  Блюдо: "Качество, подача, возврат на кухню",
+  "Долгая подача": "Гость ждал дольше обычного",
   "Стоп-лист": "Что закончилось. Дублируется в IIKO и рабочей группе",
-  Комплимент: "Только после согласования с менеджером",
+  "Оборудование/температура": "Сломалось, холодно или жарко в зале",
+  Кальян: "Лаундж и кальянная: заказы, жалобы, расход",
+  Сервис: "Скорость, ошибки в обслуживании",
   Персонал: "Опоздания, замены, обучение",
   Списание: "Бой, брак, порча",
-  Объявление: "Закрепляется наверху ленты. Ставит менеджер",
+  "Пожелание гостя": "Чего не хватило: указатели, молельная комната, напиток",
 };
 
 export default function RulesPage() {
   return (
-    <main className="flex flex-1 flex-col gap-6 px-4 py-4">
-      <header>
-        <h1 className="text-base font-semibold">Правила смены</h1>
+    <main className="flex flex-1 flex-col gap-4 px-4 py-4 md:grid md:grid-cols-2 md:items-start md:px-6 md:py-6">
+      <header className="md:col-span-2">
+        <h1 className="text-xl font-semibold md:text-2xl">Правила смены</h1>
         <p className="text-sm text-ink-muted">
           Коротко о том, как мы работаем и как вести логбук.
         </p>
@@ -87,7 +94,7 @@ export default function RulesPage() {
 
       <Section title="Теги">
         <dl className="flex flex-col gap-2 text-sm">
-          {ENTRY_TAGS.map((tag) => (
+          {DEFAULT_TAGS.map((tag) => (
             <div key={tag}>
               <dt className="font-medium">{tag}</dt>
               <dd className="text-ink-muted">{TAG_HINTS[tag]}</dd>
@@ -95,7 +102,10 @@ export default function RulesPage() {
           ))}
         </dl>
         <p className="mt-3 text-sm text-ink-muted">
-          Стол не спрашивается у тегов {TABLELESS_TAGS.join(", ")}.
+          Тегов можно ставить несколько: «Жалоба» и «Долгая подача» вместе — это
+          нормально. Теги сами задач не создают, для этого есть флаг «Требует
+          действий». Объявление — не тег, а отдельный тип записи: его пишет
+          менеджер, без стола, и каждый отмечает «Ознакомлен».
         </p>
       </Section>
     </main>
@@ -110,8 +120,8 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="mb-2 text-sm font-semibold">{title}</h2>
+    <section className="rounded-xl border border-line bg-surface p-4">
+      <h2 className="mb-2 text-[15px] font-semibold">{title}</h2>
       {children}
     </section>
   );

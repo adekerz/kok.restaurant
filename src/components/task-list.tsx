@@ -49,7 +49,7 @@ export function TaskList({
   const done = optimistic.filter((task) => task.status === "done");
 
   return (
-    <div className="flex flex-col gap-4" aria-busy={pending}>
+    <div className="flex max-w-3xl flex-col gap-4" aria-busy={pending}>
       {error ? (
         <p role="alert" className="text-sm text-attention">
           {error}
@@ -73,7 +73,7 @@ export function TaskList({
 
       {done.length > 0 ? (
         <details className="rounded-lg border border-line bg-surface">
-          <summary className="min-h-12 cursor-pointer list-none px-3 py-3 text-sm text-ink-muted">
+          <summary className="min-h-12 cursor-pointer list-none px-3 py-3 text-sm text-ink-muted [&::-webkit-details-marker]:hidden">
             Сделано · {done.length}
           </summary>
           <ol className="flex flex-col gap-2 border-t border-line p-2">
@@ -108,12 +108,12 @@ function TaskCard({
 
   return (
     <article
-      className={`rounded-lg border border-line bg-surface p-3 ${
-        task.status === "done" ? "opacity-60" : ""
+      className={`rounded-lg border border-line bg-surface p-3.5 ${
+        task.status === "done" ? "opacity-70" : task.status === "open" ? "border-l-4 border-l-attention" : "border-l-4 border-l-accent"
       }`}
     >
       <div className="mb-1.5 flex items-start justify-between gap-2">
-        <span className="rounded bg-surface-sunken px-1.5 py-0.5 text-xs text-ink-muted">
+        <span className="rounded-full bg-ash-soft px-2 py-0.5 text-xs text-ash-ink">
           {task.category}
         </span>
         <span className="shrink-0 text-xs text-ink-muted tabular">{meta}</span>
@@ -159,7 +159,7 @@ function TaskButton({
     <button
       type="button"
       onClick={onClick}
-      className={`min-h-10 rounded-md px-3 text-sm font-medium transition-colors ${
+      className={`min-h-11 rounded-md px-3 text-sm font-medium transition-colors ${
         primary
           ? "bg-primary text-on-primary active:bg-primary-hover"
           : "border border-line text-ink active:bg-surface-sunken"

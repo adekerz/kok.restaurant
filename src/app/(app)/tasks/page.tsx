@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { TaskList } from "@/components/task-list";
 import { requireUser } from "@/lib/auth/guard";
 import { can } from "@/lib/auth/policy";
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Задачи" };
 
 export default function TasksPage() {
   return (
-    <Suspense fallback={<TasksSkeleton />}>
+    <Suspense fallback={<PageSkeleton />}>
       <Tasks />
     </Suspense>
   );
@@ -24,31 +25,17 @@ async function Tasks() {
   const open = openTasks(tasks).length;
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-4">
+    <main className="flex flex-1 flex-col gap-4 px-4 py-4 md:px-6 md:py-6">
       <header>
-        <h1 className="text-base font-semibold">Задачи</h1>
+        <h1 className="text-xl font-semibold md:text-2xl">Задачи</h1>
         <p className="text-sm text-ink-muted">
           {open > 0
-            ? `${open} в работе · переносятся между сменами`
+            ? `Открыто: ${open}. Задачи переходят из смены в смену, пока их не закроют.`
             : "Всё закрыто"}
         </p>
       </header>
 
       <TaskList tasks={tasks} canUpdate={can(user.role, "task:update")} />
-    </main>
-  );
-}
-
-function TasksSkeleton() {
-  return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-4" aria-hidden="true">
-      <div className="h-10 w-40 rounded bg-surface-sunken" />
-      {[0, 1, 2].map((index) => (
-        <div
-          key={index}
-          className="h-24 rounded-lg border border-line bg-surface"
-        />
-      ))}
     </main>
   );
 }
