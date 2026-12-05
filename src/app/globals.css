@@ -1,45 +1,56 @@
 @import "tailwindcss";
 
 /*
- * Палитра из KOK GUIDELINE.pdf:
- *   #351C18  тёмный серо-красно-коричневый
- *   #CED8E2  светлый серый
- *   #CBC5B7  пепельный
- *   #A6C0D9  светло-синий
+ * Палитра из KOK GUIDELINE.pdf (стр. 15 и 21):
+ *   #351C18  тёмный бренда — только текст и логотип в светлой теме
+ *   #CED8E2  светлый серый — основа фона рабочей области
+ *   #CBC5B7  пепельный — нейтральные чипы и вторичные плашки
+ *   #A6C0D9  светло-синий — заливки и выделение, не текст
+ *   #315979  глубокий синий паттерна 02 (волны) — кнопки и активный пункт
  *
- * Каркас интерфейса — нейтральный серый, как в Notion и Slack: фон, плоскости,
- * линии и текст не должны отдавать в коричневый, иначе приложение выглядит
- * тонированным. Фирменные цвета работают там, где несут смысл: логотип,
- * объявления, выделение.
- *
- * Светло-синий #A6C0D9 на белом даёт контраст около 1.9:1, поэтому он остаётся
- * заливкой. Для кнопок и ссылок выведен насыщенный синий того же семейства —
- * бледная заливка во всю ширину читается как заглушка, а не как кнопка.
+ * Сайдбар — глубокий тёмный синий того же семейства, а не коричневый:
+ * коричневый на большой площади превращал интерфейс в «шоколадку».
+ * Контраст всех пар текст/фон проверяет scripts/check-contrast.mjs (≥4.5:1).
  */
 
 :root {
   color-scheme: light;
 
-  --canvas: #f7f7f6;
+  --canvas: #eef2f6;
   --surface: #ffffff;
-  --surface-sunken: #f0f0ee;
+  --surface-sunken: #e5ebf1;
 
-  --ink: #1f1e1d;
-  --ink-muted: #6b6966;
+  --ink: #351c18;
+  --ink-muted: #56636f;
 
-  --line: #e4e3e1;
-  --line-strong: #cbc5b7;
+  --line: #d6dee6;
+  --line-strong: #b4c2d0;
 
-  --primary: #2f5577;
-  --primary-hover: #26465f;
+  --primary: #315979;
+  --primary-hover: #284a65;
   --on-primary: #ffffff;
 
   --accent: #a6c0d9;
-  --accent-soft: #e9eff6;
-  --accent-ink: #2f5577;
+  --accent-soft: #dde8f2;
+  --accent-ink: #2a5072;
 
-  --attention: #ad3a27;
-  --attention-soft: #fbeeeb;
+  --ash: #cbc5b7;
+  --ash-soft: #eceae4;
+  --ash-ink: #4f4a40;
+
+  --attention: #a8361f;
+  --attention-soft: #f8e8e4;
+
+  --success: #2c6a47;
+  --success-soft: #e3f0e8;
+
+  --sidebar: #1c364c;
+  --sidebar-ink: #e8eff5;
+  --sidebar-muted: #a9bdd0;
+  --sidebar-active: #315979;
+  --sidebar-line: #2b4a64;
+
+  --pattern: #a6c0d9;
 
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
@@ -49,52 +60,82 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
-    --canvas: #191919;
-    --surface: #212121;
-    --surface-sunken: #272727;
+    --canvas: #0e1822;
+    --surface: #152230;
+    --surface-sunken: #1b2a39;
 
-    --ink: #ededec;
-    --ink-muted: #9e9c99;
+    --ink: #e8eef4;
+    --ink-muted: #9fb1c3;
 
-    --line: #2e2e2e;
-    --line-strong: #3d3d3d;
+    --line: #24374b;
+    --line-strong: #345069;
 
-    --primary: #3a6797;
-    --primary-hover: #4a79aa;
+    --primary: #3b6a92;
+    --primary-hover: #4878a1;
     --on-primary: #ffffff;
 
     --accent: #a6c0d9;
-    --accent-soft: #1e2a35;
-    --accent-ink: #9cc0e0;
+    --accent-soft: #1b3247;
+    --accent-ink: #a6c4e0;
 
-    --attention: #e88a78;
-    --attention-soft: #35211d;
+    --ash: #cbc5b7;
+    --ash-soft: #2a2925;
+    --ash-ink: #ddd7c9;
+
+    --attention: #f0907c;
+    --attention-soft: #3a2320;
+
+    --success: #7cc59a;
+    --success-soft: #173426;
+
+    --sidebar: #0a1520;
+    --sidebar-ink: #e8eff5;
+    --sidebar-muted: #9cb2c6;
+    --sidebar-active: #234462;
+    --sidebar-line: #1b2d3e;
+
+    --pattern: #315979;
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --canvas: #191919;
-  --surface: #212121;
-  --surface-sunken: #272727;
+  --canvas: #0e1822;
+  --surface: #152230;
+  --surface-sunken: #1b2a39;
 
-  --ink: #ededec;
-  --ink-muted: #9e9c99;
+  --ink: #e8eef4;
+  --ink-muted: #9fb1c3;
 
-  --line: #2e2e2e;
-  --line-strong: #3d3d3d;
+  --line: #24374b;
+  --line-strong: #345069;
 
-  --primary: #3a6797;
-  --primary-hover: #4a79aa;
+  --primary: #3b6a92;
+  --primary-hover: #4878a1;
   --on-primary: #ffffff;
 
   --accent: #a6c0d9;
-  --accent-soft: #1e2a35;
-  --accent-ink: #9cc0e0;
+  --accent-soft: #1b3247;
+  --accent-ink: #a6c4e0;
 
-  --attention: #e88a78;
-  --attention-soft: #35211d;
+  --ash: #cbc5b7;
+  --ash-soft: #2a2925;
+  --ash-ink: #ddd7c9;
+
+  --attention: #f0907c;
+  --attention-soft: #3a2320;
+
+  --success: #7cc59a;
+  --success-soft: #173426;
+
+  --sidebar: #0a1520;
+  --sidebar-ink: #e8eff5;
+  --sidebar-muted: #9cb2c6;
+  --sidebar-active: #234462;
+  --sidebar-line: #1b2d3e;
+
+  --pattern: #315979;
 }
 
 @theme inline {
@@ -113,6 +154,17 @@
   --color-accent-ink: var(--accent-ink);
   --color-attention: var(--attention);
   --color-attention-soft: var(--attention-soft);
+  --color-ash: var(--ash);
+  --color-ash-soft: var(--ash-soft);
+  --color-ash-ink: var(--ash-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-ink: var(--sidebar-ink);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-line: var(--sidebar-line);
+  --color-pattern: var(--pattern);
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, "Noto Sans", sans-serif;
@@ -196,4 +248,97 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/*
+ * Паттерны KÖK. Линии рисуются цветом --pattern через маску, поэтому один
+ * и тот же SVG работает в обеих темах и всегда остаётся приглушённым.
+ */
+.kok-pattern {
+  background-color: var(--pattern);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  pointer-events: none;
+}
+
+.kok-pattern-leaf {
+  -webkit-mask-image: url("/brand/patterns/leaf.svg");
+  mask-image: url("/brand/patterns/leaf.svg");
+  -webkit-mask-size: 340px auto;
+  mask-size: 340px auto;
+}
+
+.kok-pattern-waves {
+  -webkit-mask-image: url("/brand/patterns/waves.svg");
+  mask-image: url("/brand/patterns/waves.svg");
+  -webkit-mask-size: 520px auto;
+  mask-size: 520px auto;
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+}
+
+.kok-pattern-arcs {
+  -webkit-mask-image: url("/brand/patterns/arcs.svg");
+  mask-image: url("/brand/patterns/arcs.svg");
+  -webkit-mask-size: 56px auto;
+  mask-size: 56px auto;
+}
+
+/*
+ * Ширина сайдбара. Телефон — без сайдбара (нижнее меню), планшет — полоса
+ * иконок с раскрытием по кнопке, ПК от 1280 px — раскрыт. Выбор
+ * пользователя хранится в data-sidebar на <html>.
+ */
+:root {
+  --sidebar-w: 0px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --sidebar-w: 4.5rem;
+  }
+  :root[data-sidebar="expanded"] {
+    --sidebar-w: 15.5rem;
+  }
+  :root:not([data-sidebar="expanded"]) .sidebar-label,
+  :root:not([data-sidebar="expanded"]) .sidebar-badge {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --sidebar-w: 15.5rem;
+  }
+  :root[data-sidebar="collapsed"] {
+    --sidebar-w: 4.5rem;
+  }
+  :root:not([data-sidebar="collapsed"]) .sidebar-label {
+    display: revert;
+  }
+  :root:not([data-sidebar="collapsed"]) .sidebar-badge {
+    display: inline-block;
+  }
+}
+
+@media (min-width: 768px) {
+  :root:not([data-sidebar="expanded"]) .sidebar-collapse-icon {
+    transform: scaleX(-1);
+  }
+}
+
+@media (min-width: 1280px) {
+  :root:not([data-sidebar="collapsed"]) .sidebar-collapse-icon {
+    transform: none;
+  }
+}
+
+.app-sidebar {
+  width: var(--sidebar-w);
+  transition: width 0.15s ease;
+}
+
+.app-main {
+  padding-left: var(--sidebar-w);
+  transition: padding-left 0.15s ease;
 }
