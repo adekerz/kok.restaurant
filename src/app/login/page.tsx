@@ -2,25 +2,39 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { PinLogin } from "@/components/pin-login";
-import { Wordmark } from "@/components/wordmark";
+import { MonogramMark } from "@/components/monogram";
 import { requestData } from "@/lib/data/request";
 
 export const metadata: Metadata = { title: "Вход" };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-8 px-4 py-10">
-      <header className="flex flex-col items-center gap-2">
-        <Wordmark className="text-accent" width={120} />
-        <p className="text-xs tracking-widest text-ink-muted uppercase">
-          Логбук смены
+    <div className="grid min-h-dvh grid-rows-[auto_1fr] md:grid-rows-none md:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,30rem)]">
+      {/* Паттерн «волны» из гайдлайна: вид с 21 этажа на город и небо. */}
+      <aside className="relative flex min-h-44 flex-col justify-between overflow-hidden bg-sidebar px-6 pt-[calc(1.5rem+var(--safe-top))] pb-6 text-sidebar-ink md:min-h-dvh md:px-10 md:py-10">
+        <div aria-hidden="true" className="kok-pattern kok-pattern-waves absolute inset-x-0 bottom-0 h-3/4 opacity-40 [--pattern:var(--accent)] [mask-position:center_bottom] [-webkit-mask-position:center_bottom] [mask-size:900px_auto] [-webkit-mask-size:900px_auto]" />
+        <div aria-hidden="true" className="kok-pattern kok-pattern-arcs absolute inset-x-0 top-0 h-1/3 opacity-[0.07] [--pattern:var(--accent)]" />
+        <div className="relative flex items-center gap-4">
+          <MonogramMark className="h-14 w-auto text-accent md:h-20" />
+          <div>
+            <p className="text-lg font-semibold tracking-wide md:text-xl">KÖK Grand View</p>
+            <p className="text-sm text-sidebar-muted">Портал смены · 21 этаж, Diplomat</p>
+          </div>
+        </div>
+        <p className="relative hidden max-w-sm text-sm text-sidebar-muted md:block">
+          Логбук, задачи и объявления смены в одном месте. Записи сохраняются
+          для следующей смены, проблемы — до закрытия.
         </p>
-      </header>
+      </aside>
 
-      <Suspense fallback={<StaffSkeleton />}>
-        <StaffChooser searchParams={searchParams} />
-      </Suspense>
-    </main>
+      <main className="flex flex-col justify-center gap-6 bg-canvas px-4 py-8 md:px-10">
+        <div className="mx-auto w-full max-w-sm">
+          <Suspense fallback={<StaffSkeleton />}>
+            <StaffChooser searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </main>
+    </div>
   );
 }
 
