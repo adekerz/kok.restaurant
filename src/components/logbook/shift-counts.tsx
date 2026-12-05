@@ -4,38 +4,16 @@ import { useState, useTransition } from "react";
 
 import { setShiftCountsAction } from "@/app/(app)/actions";
 import type { Shift } from "@/lib/data/types";
-import { entriesWord } from "@/lib/plural";
-import { formatShiftDate } from "@/lib/shift";
 
-export function ShiftHeader({
-  shift,
-  total,
-  canEdit,
-}: {
-  shift: Shift;
-  total: number;
-  canEdit: boolean;
-}) {
-  return (
-    <section className="rounded-lg border border-line bg-surface-sunken p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h1 className="text-base font-semibold first-letter:uppercase">
-          {formatShiftDate(shift.shiftDate)}
-        </h1>
-        <span className="shrink-0 text-xs text-ink-muted tabular">
-          {total} {entriesWord(total)}
-        </span>
-      </div>
-
-      {canEdit ? (
-        <Counts shift={shift} />
-      ) : (
-        <dl className="mt-2 flex gap-5 text-sm">
-          <ReadOnlyCount label="По броням" value={shift.booked} />
-          <ReadOnlyCount label="Без брони" value={shift.walkins} />
-        </dl>
-      )}
-    </section>
+/** «По броням» и «без брони»: менеджер вводит, остальные видят. */
+export function ShiftCounts({ shift, canEdit }: { shift: Shift; canEdit: boolean }) {
+  return canEdit ? (
+    <Counts key={shift.id} shift={shift} />
+  ) : (
+    <dl className="flex gap-5 text-sm">
+      <ReadOnlyCount label="По броням" value={shift.booked} />
+      <ReadOnlyCount label="Без брони" value={shift.walkins} />
+    </dl>
   );
 }
 
@@ -64,6 +42,15 @@ function ReadOnlyCount({
 function Counts({ shift }: { shift: Shift }) {
   const [booked, setBooked] = useState(shift.booked?.toString() ?? "");
   const [walkins, setWalkins] = useState(shift.walkins?.toString() ?? "");
+  // Другой менеджер мог поменять цифры — живое обновление принесёт новые
+  // значения. Подхватываем их во время рендера, не пересоздавая поля:
+  // иначе пропадало бы «Сохранено» после своего же сохранения.
+  const [seen, setSeen] = useState({ booked: shift.booked, walkins: shift.walkins });
+  if (seen.booked !== shift.booked || seen.walkins !== shift.walkins) {
+    setSeen({ booked: shift.booked, walkins: shift.walkins });
+    setBooked(shift.booked?.toString() ?? "");
+    setWalkins(shift.walkins?.toString() ?? "");
+  }
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [, startTransition] = useTransition();
@@ -90,7 +77,7 @@ function Counts({ shift }: { shift: Shift }) {
   }
 
   return (
-    <div className="mt-2">
+    <div>
       <div className="flex gap-3">
         <CountField
           label="По броням"
@@ -143,7 +130,7 @@ function CountField({
         }}
         inputMode="numeric"
         placeholder="—"
-        className="min-h-11 w-full rounded-md border border-line bg-surface px-3 text-[15px] font-medium tabular outline-none focus-visible:border-accent-ink"
+        className="min-h-11 w-full rounded-md border border-line bg-canvas px-3 text-[15px] font-medium tabular outline-none focus-visible:border-primary"
       />
     </label>
   );

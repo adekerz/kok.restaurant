@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import type { FeedEntry, Shift, Task } from "@/lib/data/types";
+import type { EntryTagDef, FeedEntry, Shift, Task } from "@/lib/data/types";
 import { buildShiftReport } from "@/lib/shifts/report";
 
 /**
@@ -17,17 +17,19 @@ export function ReportButton({
   shift,
   entries,
   tasks,
+  tags,
 }: {
   shift: Shift;
   entries: FeedEntry[];
   tasks: Task[];
+  tags: EntryTagDef[];
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   const [fallback, setFallback] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   async function copy() {
-    const report = buildShiftReport({ shift, entries, tasks });
+    const report = buildShiftReport({ shift, entries, tasks, tags });
 
     try {
       await navigator.clipboard.writeText(report);
@@ -49,7 +51,7 @@ export function ReportButton({
       <button
         type="button"
         onClick={copy}
-        className="min-h-11 w-full rounded-lg border border-line bg-surface text-sm font-medium text-ink transition-colors active:bg-surface-sunken"
+        className="min-h-11 w-full rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-sunken active:bg-surface-sunken"
       >
         {copied ? "Отчёт скопирован" : "Скопировать отчёт смены"}
       </button>
