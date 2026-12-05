@@ -1,52 +1,20 @@
 import { Suspense } from "react";
 
-import { Logbook } from "@/components/logbook";
+import { Dashboard } from "@/components/dashboard/dashboard";
+import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { requireUser } from "@/lib/auth/guard";
-import { requestData } from "@/lib/data/request";
-import { shiftDateFor } from "@/lib/shift";
+import { loadShiftData } from "@/lib/portal/shift-data";
 
-export default function LogbookPage() {
+export default function HomePage() {
   return (
-    <Suspense fallback={<FeedSkeleton />}>
-      <Feed />
+    <Suspense fallback={<PageSkeleton />}>
+      <Home />
     </Suspense>
   );
 }
 
-async function Feed() {
-  // Сессию проверяем до чтения данных: proxy.ts лишь разворачивает по cookie.
+async function Home() {
   const user = await requireUser();
-
-  const db = await requestData();
-  const shift = await db.getOrCreateShift(shiftDateFor(new Date()));
-  const [entries, tasks, tables] = await Promise.all([
-    db.listEntries(shift.id),
-    db.listTasks(),
-    db.listDiningTables(),
-  ]);
-
-  return (
-    <Logbook
-      shift={shift}
-      entries={entries}
-      tasks={tasks}
-      tables={tables}
-      user={user}
-    />
-  );
-}
-
-function FeedSkeleton() {
-  return (
-    <main className="flex flex-1 flex-col gap-4 px-4 py-4" aria-hidden="true">
-      <div className="h-24 rounded-lg border border-line bg-surface-sunken" />
-      <div className="h-9 rounded-full bg-surface-sunken" />
-      {[0, 1, 2].map((index) => (
-        <div
-          key={index}
-          className="h-24 rounded-lg border border-line bg-surface"
-        />
-      ))}
-    </main>
-  );
+  const data = await loadShiftData(user);
+  return <Dashboard data={data} user={user} />;
 }
