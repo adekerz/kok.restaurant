@@ -11,6 +11,8 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
@@ -22,6 +24,7 @@ export type Database = {
           read_at: string
           staff_id: string
         }
+        ComputedFields: never
         Insert: {
           entry_id: string
           read_at?: string
@@ -32,7 +35,22 @@ export type Database = {
           read_at?: string
           staff_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "announcement_reads_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcement_reads_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       compliments: {
         Row: {
@@ -45,6 +63,7 @@ export type Database = {
           status: string
           what: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decided_by?: string | null
@@ -65,7 +84,29 @@ export type Database = {
           status?: string
           what?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "compliments_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compliments_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compliments_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       dining_tables: {
         Row: {
@@ -73,6 +114,7 @@ export type Database = {
           sort: number
           zone: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           sort: number
@@ -95,17 +137,18 @@ export type Database = {
           dish: string | null
           edited_at: string | null
           id: string
+          kind: string
           mood: string | null
           needs_action: boolean
           note: string | null
           photo_path: string | null
+          pinned: boolean
           shift_id: string
           table_code: string | null
-          kind: string
-          pinned: boolean
           tag_ids: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           category?: string | null
@@ -115,14 +158,14 @@ export type Database = {
           dish?: string | null
           edited_at?: string | null
           id?: string
+          kind?: string
           mood?: string | null
           needs_action?: boolean
           note?: string | null
           photo_path?: string | null
+          pinned?: boolean
           shift_id: string
           table_code?: string | null
-          kind?: string
-          pinned?: boolean
           tag_ids?: string[]
           updated_at?: string
         }
@@ -135,24 +178,45 @@ export type Database = {
           dish?: string | null
           edited_at?: string | null
           id?: string
+          kind?: string
           mood?: string | null
           needs_action?: boolean
           note?: string | null
           photo_path?: string | null
+          pinned?: boolean
           shift_id?: string
           table_code?: string | null
-          kind?: string
-          pinned?: boolean
           tag_ids?: string[]
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "entries_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entries_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "entries_shift_id_fkey"
             columns: ["shift_id"]
             isOneToOne: false
             referencedRelation: "shifts"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entries_table_code_fkey"
+            columns: ["table_code"]
+            isOneToOne: false
+            referencedRelation: "dining_tables"
+            referencedColumns: ["code"]
           },
         ]
       }
@@ -165,6 +229,7 @@ export type Database = {
           sort: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -185,36 +250,45 @@ export type Database = {
       }
       shifts: {
         Row: {
-          updated_at: string
           booked: number | null
           closed_at: string | null
           created_at: string
           id: string
           manager_id: string | null
           shift_date: string
+          updated_at: string
           walkins: number | null
         }
+        ComputedFields: never
         Insert: {
-          updated_at?: string
           booked?: number | null
           closed_at?: string | null
           created_at?: string
           id?: string
           manager_id?: string | null
           shift_date: string
+          updated_at?: string
           walkins?: number | null
         }
         Update: {
-          updated_at?: string
           booked?: number | null
           closed_at?: string | null
           created_at?: string
           id?: string
           manager_id?: string | null
           shift_date?: string
+          updated_at?: string
           walkins?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "shifts_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       staff: {
         Row: {
@@ -227,6 +301,7 @@ export type Database = {
           pin_hash: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -251,7 +326,6 @@ export type Database = {
       }
       tasks: {
         Row: {
-          updated_at: string
           category: string
           closed_at: string | null
           closed_by: string | null
@@ -262,9 +336,10 @@ export type Database = {
           source_entry_id: string | null
           status: string
           title: string
+          updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          updated_at?: string
           category: string
           closed_at?: string | null
           closed_by?: string | null
@@ -275,9 +350,9 @@ export type Database = {
           source_entry_id?: string | null
           status?: string
           title: string
+          updated_at?: string
         }
         Update: {
-          updated_at?: string
           category?: string
           closed_at?: string | null
           closed_by?: string | null
@@ -288,16 +363,38 @@ export type Database = {
           source_entry_id?: string | null
           status?: string
           title?: string
+          updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "tasks_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_source_entry_id_fkey"
+            columns: ["source_entry_id"]
+            isOneToOne: false
+            referencedRelation: "entries"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      kok_change_stamp: { Args: never; Returns: string }
-      kok_touch_updated_at: { Args: never; Returns: unknown }
+      kok_change_stamp: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {
       [_ in never]: never
@@ -308,13 +405,125 @@ export type Database = {
   }
 }
 
-type DefaultSchema = Database["public"]
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
 
-export type Tables<Name extends keyof DefaultSchema["Tables"]> =
-  DefaultSchema["Tables"][Name]["Row"]
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
-export type TablesInsert<Name extends keyof DefaultSchema["Tables"]> =
-  DefaultSchema["Tables"][Name]["Insert"]
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
 
-export type TablesUpdate<Name extends keyof DefaultSchema["Tables"]> =
-  DefaultSchema["Tables"][Name]["Update"]
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
