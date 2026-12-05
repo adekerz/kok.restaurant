@@ -4,10 +4,24 @@
  * Формат повторяет то, что менеджер писал руками в WhatsApp: пока логбук
  * не умеет отдавать привычный текст, менеджер делает работу дважды, и
  * инструмент бросают именно из-за этого.
+ *
+ *   Отчет 05.12
+ *   По брони - 24
+ *   Без брони - 11
+ *
+ *   Объявления:
+ *   - …
+ *
+ *   Айгерим
+ *   Стол 112 — Горячее ждали 40 минут (Жалоба, Долгая подача) [в работе]
+ *
+ *   Не закрыто:
+ *   - … (Стол 203, со вчера)
  */
-import type { FeedEntry, Shift, Task } from "@/lib/data/types";
-import { isTaskOpen } from "@/lib/data/types";
-import { formatEntryTime, RESTAURANT_TIMEZONE } from "@/lib/shift";
+import type { EntryTagDef, FeedEntry, Shift, Task } from "@/lib/data/types";
+import { RESTAURANT_TIMEZONE } from "@/lib/shift";
+import { tagLabels } from "@/lib/entries/tags";
+import { openTasks } from "@/lib/tasks/open";
 import { formatTaskAge } from "@/lib/tasks/age";
 
 const STATUS_NOTE: Record<string, string> = {
@@ -28,10 +42,16 @@ export function reportDate(shiftDate: string): string {
   return dayMonth.format(new Date(Date.UTC(year, month - 1, day, 12)));
 }
 
+/** Перенос строки внутри записи сломал бы разбор отчёта глазами. */
+function oneLine(text: string): string {
+  return text.replace(/\s*\n\s*/g, " / ").trim();
+}
+
 export function buildShiftReport(options: {
   shift: Shift;
   entries: FeedEntry[];
   tasks: Task[];
+  tags: EntryTagDef[];
   now?: Date;
 }): string {
   const now = options.now ?? new Date();
@@ -41,12 +61,20 @@ export function buildShiftReport(options: {
     `Без брони - ${options.shift.walkins ?? "—"}`,
   ];
 
+  const ordered = [...options.entries]
+    .filter((entry) => entry.shiftDate === options.shift.shiftDate || !entry.shiftDate)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+  const announcements = ordered.filter((entry) => entry.kind === "announcement");
+  if (announcements.length > 0) {
+    lines.push("", "Объявления:");
+    for (const entry of announcements) lines.push(`- ${oneLine(entry.note)}`);
+  }
+
   // По авторам, внутри — по времени. Порядок авторов — по первой записи.
   const byAuthor = new Map<string, FeedEntry[]>();
-  const ordered = [...options.entries].sort((a, b) =>
-    a.createdAt.localeCompare(b.createdAt),
-  );
   for (const entry of ordered) {
+    if (entry.kind !== "note") continue;
     const bucket = byAuthor.get(entry.authorName);
     if (bucket) bucket.push(entry);
     else byAuthor.set(entry.authorName, [entry]);
@@ -54,12 +82,10 @@ export function buildShiftReport(options: {
 
   for (const [author, authored] of byAuthor) {
     lines.push("", author);
-    for (const entry of authored) {
-      lines.push(entryLine(entry));
-    }
+    for (const entry of authored) lines.push(entryLine(entry, options.tags));
   }
 
-  const open = options.tasks.filter((task) => isTaskOpen(task.status));
+  const open = openTasks(options.tasks);
   if (open.length > 0) {
     lines.push("", "Не закрыто:");
     for (const task of open) {
@@ -68,17 +94,17 @@ export function buildShiftReport(options: {
     }
   }
 
-  if (options.entries.length === 0) {
+  if (byAuthor.size === 0 && announcements.length === 0) {
     lines.push("", "Записей за смену нет");
   }
 
   return lines.join("\n");
 }
 
-function entryLine(entry: FeedEntry): string {
-  const where = entry.tableCode ? `Стол ${entry.tableCode}` : entry.tag;
+function entryLine(entry: FeedEntry, tags: EntryTagDef[]): string {
+  const where = entry.tableCode ? `Стол ${entry.tableCode} — ` : "";
+  const labels = tagLabels(entry.tagIds, tags);
+  const tagNote = labels.length > 0 ? ` (${labels.join(", ")})` : "";
   const status = entry.task ? ` [${STATUS_NOTE[entry.task.status]}]` : "";
-  // Перенос строки внутри записи сломал бы разбор отчёта глазами.
-  const note = entry.note.replace(/\s*\n\s*/g, " / ");
-  return `${formatEntryTime(entry.createdAt)} ${where} — ${note}${status}`;
+  return `${where}${oneLine(entry.note)}${tagNote}${status}`;
 }
