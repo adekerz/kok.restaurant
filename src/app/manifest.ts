@@ -9,17 +9,16 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "КÖК Логбук",
-    short_name: "КÖК",
+    name: "KÖK — портал смены",
+    short_name: "KÖK",
     description:
-      "Журнал смены ресторана КÖК Grand View: записи, задачи и передача смены.",
+      "Внутренний портал ресторана KÖK Grand View: логбук смены, задачи, объявления.",
     lang: "ru",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
-    background_color: "#351c18",
-    theme_color: "#f7f7f6",
+    background_color: "#1c364c",
+    theme_color: "#1c364c",
     icons: [
       {
         src: "/icon-192.png",
@@ -34,7 +33,8 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/icon-512.png",
+        // Отдельный файл с запасом по краям: маска Android срезает углы.
+        src: "/icon-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

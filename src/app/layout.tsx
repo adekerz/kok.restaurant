@@ -3,21 +3,21 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "КÖК Логбук",
-    template: "%s · КÖК Логбук",
+    default: "KÖK · портал смены",
+    template: "%s · KÖK",
   },
   description:
-    "Электронный журнал смены ресторана КÖК Grand View: записи, задачи и передача смены.",
-  applicationName: "КÖК Логбук",
+    "Внутренний портал ресторана KÖK Grand View: логбук смены, задачи, объявления и передача смены.",
+  applicationName: "KÖK",
   formatDetection: { telephone: false },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "КÖК",
+    title: "KÖK",
     statusBarStyle: "default",
   },
+  // Favicon (src/app/icon.svg, favicon.ico) Next подключает сам по файлам.
   icons: {
-    icon: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
 };
@@ -27,8 +27,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf9f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#171110" },
+    { media: "(prefers-color-scheme: light)", color: "#eef2f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1822" },
   ],
 };
 
@@ -43,12 +43,16 @@ try {
   if (t === 'dark' || t === 'light') {
     document.documentElement.setAttribute('data-theme', t);
   }
+  var s = localStorage.getItem('kok-sidebar');
+  if (s === 'collapsed' || s === 'expanded') {
+    document.documentElement.setAttribute('data-sidebar', s);
+  }
 } catch (e) {}
 `;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ru" className="h-full">
+    <html lang="ru" className="h-full" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
