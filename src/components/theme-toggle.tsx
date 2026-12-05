@@ -33,7 +33,7 @@ export function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-label="Переключить тему"
-      className="flex size-10 shrink-0 items-center justify-center rounded-md border border-line text-ink-muted transition-colors active:bg-surface-sunken"
+      className="flex size-11 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-sunken active:bg-surface-sunken"
     >
       <MoonIcon className="when-light" />
       <SunIcon className="when-dark" />

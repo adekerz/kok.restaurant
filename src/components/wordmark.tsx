@@ -1,5 +1,5 @@
 /**
- * Вордмарк КÖК.
+ * Вордмарк KÖK.
  *
  * Контуры взяты вектором из KOK GUIDELINE.pdf. SVG встроен в разметку, а не
  * подключён через next/image: внешняя картинка не наследует currentColor,
@@ -19,7 +19,7 @@ export function Wordmark({
       height={Math.round((width * 264.3) / 531.1)}
       fill="currentColor"
       role="img"
-      aria-label="КÖК"
+      aria-label="KÖK"
       className={className}
     >
       <path transform="matrix(1,0,0,-1,0,205.9336)" d="M147.8071-55.066408H108.33226L32.193078 44.578828V-55.066408H0V150.8671H32.193078V52.24385L102.96675 150.8671H140.52535L67.45216 49.81659 147.8071-55.066408Z" />

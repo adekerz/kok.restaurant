@@ -5,7 +5,7 @@ import { Wordmark } from "@/components/wordmark";
 export default function NotFound() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col items-center justify-center gap-5 px-4 text-center">
-      <Wordmark className="text-accent" width={96} />
+      <Wordmark className="text-primary" width={96} />
 
       <div className="flex flex-col gap-2">
         <h1 className="text-base font-semibold">Страница не найдена</h1>
