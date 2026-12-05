@@ -51,11 +51,34 @@ export type EntryTask = {
   closedByName: string | null;
 };
 
+export type EntryKind = "note" | "announcement";
+
+/** Тег из справочника. Выключенный тег виден в истории, но не в форме. */
+export type EntryTagDef = {
+  id: string;
+  label: string;
+  sort: number;
+  active: boolean;
+};
+
+export type NewTag = { label: string; sort: number };
+export type TagEdit = { label?: string; sort?: number; active?: boolean };
+
+/** Кто и когда нажал «Ознакомлен». */
+export type AnnouncementRead = {
+  staffId: string;
+  readAt: string;
+};
+
 export type FeedEntry = {
   id: string;
+  kind: EntryKind;
+  /** Дата смены записи, YYYY-MM-DD: закреплённое объявление живёт дольше смены. */
+  shiftDate: string;
   createdAt: string;
   editedAt: string | null;
-  tag: string;
+  /** Идентификаторы тегов из справочника. У объявления пусто. */
+  tagIds: string[];
   note: string;
   tableCode: string | null;
   authorId: string;
@@ -64,20 +87,26 @@ export type FeedEntry = {
   photoUrl: string | null;
   /** null — запись не требовала действий. */
   task: EntryTask | null;
+  /** Закреплено наверху ленты. Только у объявлений. */
+  pinned: boolean;
+  /** Отметки «Ознакомлен». Только у объявлений. */
+  reads: AnnouncementRead[];
 };
 
 export type NewEntry = {
   shiftId: string;
   authorId: string;
-  tag: string;
+  kind: EntryKind;
+  tagIds: string[];
   note: string;
   tableCode: string | null;
   needsAction: boolean;
+  pinned: boolean;
   photoPath: string | null;
 };
 
 export type EntryEdit = {
-  tag: string;
+  tagIds: string[];
   note: string;
   tableCode: string | null;
 };
@@ -85,6 +114,8 @@ export type EntryEdit = {
 /** Запись в том виде, в каком её проверяют права: без лишних join. */
 export type EntryOwnership = {
   id: string;
+  kind: EntryKind;
+  tagIds: string[];
   authorId: string;
   createdAt: string;
   deletedAt: string | null;
@@ -139,13 +170,26 @@ export interface DataDriver {
   setStaffRole(staffId: string, role: Role): Promise<void>;
 
   listDiningTables(): Promise<DiningTable[]>;
+
+  listTags(): Promise<EntryTagDef[]>;
+  createTag(input: NewTag): Promise<EntryTagDef>;
+  updateTag(tagId: string, edit: TagEdit): Promise<void>;
+
   getOrCreateShift(shiftDate: string): Promise<Shift>;
+  /** Последняя смена строго раньше указанной даты — для «Передачи смены». */
+  findPreviousShift(beforeShiftDate: string): Promise<Shift | null>;
   setShiftCounts(
     shiftId: string,
     counts: { booked: number | null; walkins: number | null },
   ): Promise<void>;
 
+  /** Все живые записи смены, включая её объявления. */
   listEntries(shiftId: string): Promise<FeedEntry[]>;
+  /**
+   * Живые объявления: закреплённые — любой давности, остальные — со смены
+   * sinceShiftDate и позже. Новые сверху.
+   */
+  listAnnouncements(sinceShiftDate: string): Promise<FeedEntry[]>;
   findEntry(entryId: string): Promise<EntryOwnership | null>;
   /** Кладёт сжатый снимок в закрытый бакет и возвращает путь к нему. */
   uploadEntryPhoto(file: {
@@ -156,6 +200,9 @@ export interface DataDriver {
   createEntry(input: NewEntry): Promise<string>;
   updateEntry(entryId: string, edit: EntryEdit): Promise<void>;
   softDeleteEntry(entryId: string, byStaffId: string): Promise<void>;
+  setEntryPinned(entryId: string, pinned: boolean): Promise<void>;
+  /** Повторное нажатие не создаёт вторую отметку. */
+  acknowledgeAnnouncement(entryId: string, staffId: string): Promise<void>;
 
   listTasks(): Promise<Task[]>;
   createTask(input: NewTask): Promise<void>;
@@ -164,4 +211,10 @@ export interface DataDriver {
     status: TaskStatus,
     byStaffId: string,
   ): Promise<void>;
+
+  /**
+   * Строка, которая меняется при любом изменении данных. Клиенты опрашивают
+   * её и перезагружают экран, только когда она сдвинулась.
+   */
+  changeStamp(): Promise<string>;
 }

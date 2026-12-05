@@ -1,5 +1,5 @@
 /**
- * Правка и удаление записи.
+ * Правка, удаление и закрепление записи.
  *
  * Автор правит своё в течение короткого окна после создания — опечатку
  * исправить надо, а переписывать журнал задним числом нельзя. Убрать запись
@@ -11,7 +11,7 @@ import { z } from "zod";
 import { ForbiddenError, can } from "@/lib/auth/policy";
 import type { SessionUser } from "@/lib/auth/token";
 import type { DataDriver, EntryOwnership } from "@/lib/data/types";
-import { announcementProblem, entryFields } from "./create";
+import { entryFields, shapeProblem, tagsProblem } from "./create";
 
 /** Сколько автор может править свою запись. */
 export const EDIT_WINDOW_MINUTES = 15;
@@ -20,9 +20,12 @@ const MINUTE_MS = 60 * 1000;
 
 export type ModifyResult = { ok: true } | { ok: false; error: string };
 
-const editSchema = entryFields.omit({ needsAction: true });
+const editSchema = entryFields.pick({ tagIds: true, note: true, tableCode: true });
 
-export function editWindowLeft(entry: EntryOwnership, now: Date): number {
+export function editWindowLeft(
+  entry: Pick<EntryOwnership, "createdAt">,
+  now: Date,
+): number {
   const closesAt =
     Date.parse(entry.createdAt) + EDIT_WINDOW_MINUTES * MINUTE_MS;
   return Math.max(0, closesAt - now.getTime());
@@ -31,7 +34,7 @@ export function editWindowLeft(entry: EntryOwnership, now: Date): number {
 /** Можно ли сейчас править эту запись. Тем же правилом пользуется интерфейс. */
 export function canEditEntry(
   user: SessionUser,
-  entry: EntryOwnership,
+  entry: Pick<EntryOwnership, "authorId" | "createdAt" | "deletedAt">,
   now: Date,
 ): boolean {
   if (entry.deletedAt) return false;
@@ -71,10 +74,25 @@ export async function editEntry(options: {
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message };
   }
-  const { tag, note, tableCode } = parsed.data;
+  const { tagIds, note, tableCode } = parsed.data;
 
-  const problem = announcementProblem({ tag, tableCode, needsAction: false });
+  // Тип записи при правке не меняется: объявление остаётся объявлением.
+  const problem = shapeProblem({
+    kind: entry.kind,
+    tagIds,
+    tableCode,
+    needsAction: false,
+    pinned: false,
+  });
   if (problem) return { ok: false, error: problem };
+
+  if (tagIds.length > 0) {
+    // Выключенный тег, который уже стоял на записи, при правке не мешает.
+    const badTag = tagsProblem(tagIds, await options.driver.listTags(), {
+      allowInactive: entry.tagIds,
+    });
+    if (badTag) return { ok: false, error: badTag };
+  }
 
   if (tableCode !== null) {
     const tables = await options.driver.listDiningTables();
@@ -83,11 +101,11 @@ export async function editEntry(options: {
     }
   }
 
-  await options.driver.updateEntry(options.entryId, { tag, note, tableCode });
+  await options.driver.updateEntry(options.entryId, { tagIds, note, tableCode });
   return { ok: true };
 }
 
-const deleteSchema = z.object({ entryId: z.string().min(1) });
+const idSchema = z.object({ entryId: z.string().min(1) });
 
 export async function deleteEntry(options: {
   driver: DataDriver;
@@ -98,7 +116,7 @@ export async function deleteEntry(options: {
     return { ok: false, error: new ForbiddenError("entry:delete_any").message };
   }
 
-  const parsed = deleteSchema.safeParse(options.input);
+  const parsed = idSchema.safeParse(options.input);
   if (!parsed.success) {
     return { ok: false, error: "Запись не найдена" };
   }
@@ -109,5 +127,53 @@ export async function deleteEntry(options: {
   }
 
   await options.driver.softDeleteEntry(parsed.data.entryId, options.user.id);
+  return { ok: true };
+}
+
+const pinSchema = z.object({ entryId: z.string().min(1), pinned: z.boolean() });
+
+/** Закрепить объявление наверху ленты или открепить. */
+export async function pinAnnouncement(options: {
+  driver: DataDriver;
+  user: SessionUser;
+  input: unknown;
+}): Promise<ModifyResult> {
+  if (!can(options.user.role, "announcement:manage")) {
+    return { ok: false, error: new ForbiddenError("announcement:manage").message };
+  }
+  const parsed = pinSchema.safeParse(options.input);
+  if (!parsed.success) return { ok: false, error: "Запись не найдена" };
+
+  const entry = await options.driver.findEntry(parsed.data.entryId);
+  if (!entry || entry.deletedAt) return { ok: false, error: "Запись не найдена" };
+  if (entry.kind !== "announcement") {
+    return { ok: false, error: "Закрепить можно только объявление" };
+  }
+
+  await options.driver.setEntryPinned(parsed.data.entryId, parsed.data.pinned);
+  return { ok: true };
+}
+
+/** «Ознакомлен» под объявлением. Повторное нажатие ничего не ломает. */
+export async function acknowledge(options: {
+  driver: DataDriver;
+  user: SessionUser;
+  input: unknown;
+}): Promise<ModifyResult> {
+  if (!can(options.user.role, "announcement:acknowledge")) {
+    return {
+      ok: false,
+      error: new ForbiddenError("announcement:acknowledge").message,
+    };
+  }
+  const parsed = idSchema.safeParse(options.input);
+  if (!parsed.success) return { ok: false, error: "Запись не найдена" };
+
+  const entry = await options.driver.findEntry(parsed.data.entryId);
+  if (!entry || entry.deletedAt || entry.kind !== "announcement") {
+    return { ok: false, error: "Объявление не найдено" };
+  }
+
+  await options.driver.acknowledgeAnnouncement(parsed.data.entryId, options.user.id);
   return { ok: true };
 }

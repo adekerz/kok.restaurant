@@ -2,7 +2,7 @@
  * Значения формы записи, безопасные для клиентского бандла.
  * Серверная проверка живёт в ./create и этим модулем не ограничивается.
  */
-export { ENTRY_TAGS, type EntryTag } from "./tags";
+export { MAX_TAGS_PER_ENTRY } from "./tags";
 
 /** Подсказка браузеру; настоящий предел проверяет сервер. */
 export const NOTE_MAX_HINT = 2000;

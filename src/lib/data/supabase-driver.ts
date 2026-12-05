@@ -7,6 +7,8 @@ import type {
   DiningTable,
   DiningTableZone,
   EntryEdit,
+  EntryKind,
+  EntryTagDef,
   FeedEntry,
   NewEntry,
   NewStaff,
@@ -206,6 +208,18 @@ export const supabaseDriver: DataDriver = {
     return toShift(created.data);
   },
 
+  async findPreviousShift(beforeShiftDate) {
+    const { data, error } = await supabaseAdmin()
+      .from("shifts")
+      .select("id, shift_date, booked, walkins")
+      .lt("shift_date", beforeShiftDate)
+      .order("shift_date", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) fail("прошлая смена", error);
+    return data ? toShift(data) : null;
+  },
+
   async setShiftCounts(shiftId, counts) {
     const { error } = await supabaseAdmin()
       .from("shifts")
@@ -214,92 +228,84 @@ export const supabaseDriver: DataDriver = {
     if (error) fail("счётчики смены", error);
   },
 
-  async listEntries(shiftId) {
-    const db = supabaseAdmin();
+  async listTags() {
+    const { data, error } = await supabaseAdmin()
+      .from("entry_tags")
+      .select("id, label, sort, active")
+      .order("sort")
+      .order("label");
+    if (error) fail("справочник тегов", error);
+    return data.map<EntryTagDef>((row) => ({ ...row }));
+  },
 
-    const entries = await db
+  async createTag(input) {
+    const { data, error } = await supabaseAdmin()
+      .from("entry_tags")
+      .insert({ label: input.label, sort: input.sort })
+      .select("id, label, sort, active")
+      .single();
+    if (error) fail("новый тег", error);
+    return { ...data };
+  },
+
+  async updateTag(tagId, edit) {
+    const { error } = await supabaseAdmin()
+      .from("entry_tags")
+      .update(edit)
+      .eq("id", tagId);
+    if (error) fail("правка тега", error);
+  },
+
+  async listEntries(shiftId) {
+    const { data, error } = await supabaseAdmin()
       .from("entries")
-      .select(
-        "id, created_at, edited_at, tag, note, table_code, author_id, photo_path",
-      )
+      .select(ENTRY_COLUMNS)
       .eq("shift_id", shiftId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
-    if (entries.error) fail("лента записей", entries.error);
-    if (entries.data.length === 0) return [];
+    if (error) fail("лента записей", error);
+    return enrich(data);
+  },
 
-    // Статус «требует действий» живёт в задаче, а не во флаге записи:
-    // иначе закрытая задача продолжала бы подсвечивать карточку.
-    const tasks = await db
-      .from("tasks")
-      .select("id, status, closed_by, source_entry_id")
-      .in(
-        "source_entry_id",
-        entries.data.map((row) => row.id),
-      );
-    if (tasks.error) fail("задачи записей", tasks.error);
+  async listAnnouncements(sinceShiftDate) {
+    const db = supabaseAdmin();
+    // Смены с нужной даты — отдельным запросом: фильтр по связанной
+    // таблице в or() PostgREST не поддерживает.
+    const recent = await db
+      .from("shifts")
+      .select("id")
+      .gte("shift_date", sinceShiftDate);
+    if (recent.error) fail("смены для объявлений", recent.error);
+    const shiftIds = recent.data.map((row) => row.id);
 
-    const names = await staffNames([
-      ...entries.data.map((row) => row.author_id),
-      ...tasks.data.map((row) => row.closed_by).filter((id): id is string => !!id),
-    ]);
+    const condition =
+      shiftIds.length > 0
+        ? `pinned.eq.true,shift_id.in.(${shiftIds.join(",")})`
+        : "pinned.eq.true";
 
-    const taskByEntry = new Map(
-      tasks.data
-        .filter((row) => row.source_entry_id)
-        .map((row) => [row.source_entry_id as string, row]),
-    );
-
-    // Бакет закрытый: ссылки подписываем пачкой на время показа ленты.
-    const paths = entries.data
-      .map((row) => row.photo_path)
-      .filter((path): path is string => Boolean(path));
-    const links = new Map<string, string>();
-    if (paths.length > 0) {
-      const signed = await db.storage
-        .from(PHOTO_BUCKET)
-        .createSignedUrls(paths, PHOTO_URL_TTL);
-      if (signed.error) fail("ссылки на фото", signed.error);
-      for (const item of signed.data) {
-        if (item.path && item.signedUrl) links.set(item.path, item.signedUrl);
-      }
-    }
-
-    return entries.data.map<FeedEntry>((row) => {
-      const task = taskByEntry.get(row.id);
-      return {
-        id: row.id,
-        createdAt: row.created_at,
-        editedAt: row.edited_at,
-        tag: row.tag,
-        note: row.note ?? "",
-        tableCode: row.table_code,
-        authorId: row.author_id,
-        authorName: names.get(row.author_id) ?? "—",
-        photoUrl: row.photo_path ? (links.get(row.photo_path) ?? null) : null,
-        task: task
-          ? {
-              id: task.id,
-              status: task.status as TaskStatus,
-              closedByName: task.closed_by
-                ? (names.get(task.closed_by) ?? null)
-                : null,
-            }
-          : null,
-      };
-    });
+    const { data, error } = await db
+      .from("entries")
+      .select(ENTRY_COLUMNS)
+      .eq("kind", "announcement")
+      .is("deleted_at", null)
+      .or(condition)
+      .order("created_at", { ascending: false });
+    if (error) fail("объявления", error);
+    return enrich(data);
   },
 
   async findEntry(entryId) {
     const { data, error } = await supabaseAdmin()
       .from("entries")
-      .select("id, author_id, created_at, deleted_at")
+      .select("id, kind, tag_ids, author_id, created_at, deleted_at")
       .eq("id", entryId)
       .maybeSingle();
     if (error) fail("поиск записи", error);
     if (!data) return null;
     return {
       id: data.id,
+      kind: data.kind as EntryKind,
+      tagIds: data.tag_ids,
       authorId: data.author_id,
       createdAt: data.created_at,
       deletedAt: data.deleted_at,
@@ -324,10 +330,12 @@ export const supabaseDriver: DataDriver = {
       .insert({
         shift_id: input.shiftId,
         author_id: input.authorId,
-        tag: input.tag,
+        kind: input.kind,
+        tag_ids: input.tagIds,
         note: input.note,
         table_code: input.tableCode,
         needs_action: input.needsAction,
+        pinned: input.pinned,
         photo_path: input.photoPath,
       })
       .select("id")
@@ -340,7 +348,7 @@ export const supabaseDriver: DataDriver = {
     const { error } = await supabaseAdmin()
       .from("entries")
       .update({
-        tag: edit.tag,
+        tag_ids: edit.tagIds,
         note: edit.note,
         table_code: edit.tableCode,
         edited_at: new Date().toISOString(),
@@ -355,6 +363,26 @@ export const supabaseDriver: DataDriver = {
       .update({ deleted_at: new Date().toISOString(), deleted_by: byStaffId })
       .eq("id", entryId);
     if (error) fail("удаление записи", error);
+  },
+
+  async setEntryPinned(entryId, pinned) {
+    const { error } = await supabaseAdmin()
+      .from("entries")
+      .update({ pinned })
+      .eq("id", entryId);
+    if (error) fail("закрепление объявления", error);
+  },
+
+  async acknowledgeAnnouncement(entryId, staffId) {
+    // upsert с ignoreDuplicates: второе нажатие не плодит отметок и не
+    // сдвигает время первого прочтения.
+    const { error } = await supabaseAdmin()
+      .from("announcement_reads")
+      .upsert(
+        { entry_id: entryId, staff_id: staffId },
+        { onConflict: "entry_id,staff_id", ignoreDuplicates: true },
+      );
+    if (error) fail("отметка о прочтении", error);
   },
 
   async listTasks() {
@@ -408,7 +436,114 @@ export const supabaseDriver: DataDriver = {
       .eq("id", taskId);
     if (error) fail("статус задачи", error);
   },
+
+  async changeStamp() {
+    const { data, error } = await supabaseAdmin().rpc("kok_change_stamp");
+    if (error) fail("метка изменений", error);
+    return data;
+  },
 };
+
+const ENTRY_COLUMNS =
+  "id, kind, created_at, edited_at, tag_ids, note, table_code, author_id, photo_path, pinned, shifts!inner(shift_date)";
+
+type EntryRowData = {
+  id: string;
+  kind: string;
+  created_at: string;
+  edited_at: string | null;
+  tag_ids: string[];
+  note: string | null;
+  table_code: string | null;
+  author_id: string;
+  photo_path: string | null;
+  pinned: boolean;
+  shifts: { shift_date: string };
+};
+
+/**
+ * Достраивает записи: имена авторов, статус задачи, отметки о прочтении
+ * и подписанные ссылки на фото. Каждое — одним запросом на всю пачку.
+ */
+async function enrich(rows: EntryRowData[]): Promise<FeedEntry[]> {
+  if (rows.length === 0) return [];
+  const db = supabaseAdmin();
+  const ids = rows.map((row) => row.id);
+
+  // Статус «требует действий» живёт в задаче, а не во флаге записи:
+  // иначе закрытая задача продолжала бы подсвечивать карточку.
+  const [tasks, reads] = await Promise.all([
+    db
+      .from("tasks")
+      .select("id, status, closed_by, source_entry_id")
+      .in("source_entry_id", ids),
+    db
+      .from("announcement_reads")
+      .select("entry_id, staff_id, read_at")
+      .in(
+        "entry_id",
+        rows.filter((row) => row.kind === "announcement").map((row) => row.id),
+      ),
+  ]);
+  if (tasks.error) fail("задачи записей", tasks.error);
+  if (reads.error) fail("отметки о прочтении", reads.error);
+
+  const names = await staffNames([
+    ...rows.map((row) => row.author_id),
+    ...tasks.data.map((row) => row.closed_by).filter((id): id is string => !!id),
+  ]);
+
+  const taskByEntry = new Map(
+    tasks.data
+      .filter((row) => row.source_entry_id)
+      .map((row) => [row.source_entry_id as string, row]),
+  );
+
+  // Бакет закрытый: ссылки подписываем пачкой на время показа ленты.
+  const paths = rows
+    .map((row) => row.photo_path)
+    .filter((path): path is string => Boolean(path));
+  const links = new Map<string, string>();
+  if (paths.length > 0) {
+    const signed = await db.storage
+      .from(PHOTO_BUCKET)
+      .createSignedUrls(paths, PHOTO_URL_TTL);
+    if (signed.error) fail("ссылки на фото", signed.error);
+    for (const item of signed.data) {
+      if (item.path && item.signedUrl) links.set(item.path, item.signedUrl);
+    }
+  }
+
+  return rows.map<FeedEntry>((row) => {
+    const task = taskByEntry.get(row.id);
+    return {
+      id: row.id,
+      kind: row.kind as EntryKind,
+      shiftDate: row.shifts.shift_date,
+      createdAt: row.created_at,
+      editedAt: row.edited_at,
+      tagIds: row.tag_ids,
+      note: row.note ?? "",
+      tableCode: row.table_code,
+      authorId: row.author_id,
+      authorName: names.get(row.author_id) ?? "—",
+      photoUrl: row.photo_path ? (links.get(row.photo_path) ?? null) : null,
+      pinned: row.pinned,
+      reads: reads.data
+        .filter((read) => read.entry_id === row.id)
+        .map((read) => ({ staffId: read.staff_id, readAt: read.read_at })),
+      task: task
+        ? {
+            id: task.id,
+            status: task.status as TaskStatus,
+            closedByName: task.closed_by
+              ? (names.get(task.closed_by) ?? null)
+              : null,
+          }
+        : null,
+    };
+  });
+}
 
 function toShift(row: {
   id: string;

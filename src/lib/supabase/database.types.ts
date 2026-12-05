@@ -16,6 +16,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      announcement_reads: {
+        Row: {
+          entry_id: string
+          read_at: string
+          staff_id: string
+        }
+        Insert: {
+          entry_id: string
+          read_at?: string
+          staff_id: string
+        }
+        Update: {
+          entry_id?: string
+          read_at?: string
+          staff_id?: string
+        }
+        Relationships: []
+      }
       compliments: {
         Row: {
           created_at: string
@@ -83,7 +101,10 @@ export type Database = {
           photo_path: string | null
           shift_id: string
           table_code: string | null
-          tag: string
+          kind: string
+          pinned: boolean
+          tag_ids: string[]
+          updated_at: string
         }
         Insert: {
           author_id: string
@@ -100,7 +121,10 @@ export type Database = {
           photo_path?: string | null
           shift_id: string
           table_code?: string | null
-          tag: string
+          kind?: string
+          pinned?: boolean
+          tag_ids?: string[]
+          updated_at?: string
         }
         Update: {
           author_id?: string
@@ -117,12 +141,51 @@ export type Database = {
           photo_path?: string | null
           shift_id?: string
           table_code?: string | null
-          tag?: string
+          kind?: string
+          pinned?: boolean
+          tag_ids?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entries_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entry_tags: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          label: string
+          sort: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          label: string
+          sort?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          label?: string
+          sort?: number
+          updated_at?: string
         }
         Relationships: []
       }
       shifts: {
         Row: {
+          updated_at: string
           booked: number | null
           closed_at: string | null
           created_at: string
@@ -132,6 +195,7 @@ export type Database = {
           walkins: number | null
         }
         Insert: {
+          updated_at?: string
           booked?: number | null
           closed_at?: string | null
           created_at?: string
@@ -141,6 +205,7 @@ export type Database = {
           walkins?: number | null
         }
         Update: {
+          updated_at?: string
           booked?: number | null
           closed_at?: string | null
           created_at?: string
@@ -186,6 +251,7 @@ export type Database = {
       }
       tasks: {
         Row: {
+          updated_at: string
           category: string
           closed_at: string | null
           closed_by: string | null
@@ -198,6 +264,7 @@ export type Database = {
           title: string
         }
         Insert: {
+          updated_at?: string
           category: string
           closed_at?: string | null
           closed_by?: string | null
@@ -210,6 +277,7 @@ export type Database = {
           title: string
         }
         Update: {
+          updated_at?: string
           category?: string
           closed_at?: string | null
           closed_by?: string | null
@@ -228,7 +296,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      kok_change_stamp: { Args: never; Returns: string }
+      kok_touch_updated_at: { Args: never; Returns: unknown }
     }
     Enums: {
       [_ in never]: never
