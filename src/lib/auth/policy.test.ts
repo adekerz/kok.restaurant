@@ -14,15 +14,21 @@ import {
  * Ожидаемая таблица продублирована намеренно: если в policy.ts появится
  * действие или изменятся права, тест упадёт, а не промолчит.
  */
+const LINE = { waiter: true, bartender: true, cook: true, host: true };
+const NO_LINE = { waiter: false, bartender: false, cook: false, host: false };
+
 const EXPECTED: Record<Action, Record<Role, boolean>> = {
-  "entry:create": { waiter: true, manager: true, admin: true },
-  "entry:create_announcement": { waiter: false, manager: true, admin: true },
-  "entry:edit_own": { waiter: true, manager: true, admin: true },
-  "entry:delete_any": { waiter: false, manager: true, admin: true },
-  "shift:set_counts": { waiter: false, manager: true, admin: true },
-  "task:update": { waiter: false, manager: true, admin: true },
-  "report:export": { waiter: false, manager: true, admin: true },
-  "staff:manage": { waiter: false, manager: false, admin: true },
+  "entry:create": { ...LINE, manager: true, admin: true },
+  "entry:create_announcement": { ...NO_LINE, manager: true, admin: true },
+  "entry:edit_own": { ...LINE, manager: true, admin: true },
+  "entry:delete_any": { ...NO_LINE, manager: true, admin: true },
+  "announcement:acknowledge": { ...LINE, manager: true, admin: true },
+  "announcement:manage": { ...NO_LINE, manager: true, admin: true },
+  "shift:set_counts": { ...NO_LINE, manager: true, admin: true },
+  "task:update": { ...NO_LINE, manager: true, admin: true },
+  "report:export": { ...NO_LINE, manager: true, admin: true },
+  "tags:manage": { ...NO_LINE, manager: false, admin: true },
+  "staff:manage": { ...NO_LINE, manager: false, admin: true },
 };
 
 describe("таблица прав", () => {
@@ -33,6 +39,16 @@ describe("таблица прав", () => {
   it.each(ACTIONS)("проверяет все роли для действия %s", (action) => {
     for (const role of ROLES) {
       expect(can(role, action)).toBe(EXPECTED[action][role]);
+    }
+  });
+});
+
+describe("роли-задел", () => {
+  it("бармен, повар и хостес пока получают права официанта", () => {
+    for (const action of ACTIONS) {
+      for (const role of ["bartender", "cook", "host"] as const) {
+        expect(can(role, action), `${role} × ${action}`).toBe(can("waiter", action));
+      }
     }
   });
 });
