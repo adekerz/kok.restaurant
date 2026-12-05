@@ -6,16 +6,27 @@ import { requireUser } from "@/lib/auth/guard";
 import { data } from "@/lib/data";
 import { createEntry } from "@/lib/entries/create";
 import type { EntryFormState } from "@/lib/entries/form-state";
-import { deleteEntry, editEntry } from "@/lib/entries/modify";
+import { acknowledge, deleteEntry, editEntry, pinAnnouncement } from "@/lib/entries/modify";
 import { setShiftCounts } from "@/lib/shifts/counts";
 
 function fields(formData: FormData) {
   return {
-    tag: String(formData.get("tag") ?? ""),
+    kind: formData.get("kind") === "announcement" ? "announcement" : "note",
+    tagIds: formData.getAll("tagIds").map(String).filter(Boolean),
     note: String(formData.get("note") ?? ""),
     tableCode: String(formData.get("tableCode") ?? "") || null,
     needsAction: formData.get("needsAction") === "on",
+    pinned: formData.get("pinned") === "on",
   };
+}
+
+type Result = { ok: true } | { ok: false; error: string };
+
+/** Ответ формы: лента не кэшируется, достаточно перезапустить маршрут. */
+function done(result: Result): EntryFormState {
+  if (!result.ok) return { ok: false, error: result.error };
+  refresh();
+  return { ok: true, error: null };
 }
 
 export async function createEntryAction(
@@ -30,19 +41,9 @@ export async function createEntryAction(
       ? { bytes: await file.arrayBuffer(), contentType: file.type }
       : null;
 
-  const result = await createEntry({
-    driver: data(),
-    user,
-    photo,
-    input: fields(formData),
-  });
-
-  if (!result.ok) return { ok: false, error: result.error };
-
-  // Лента не кэшируется на сервере, поэтому достаточно перезапустить
-  // динамическую часть текущего маршрута.
-  refresh();
-  return { ok: true, error: null };
+  return done(
+    await createEntry({ driver: data(), user, photo, input: fields(formData) }),
+  );
 }
 
 export async function editEntryAction(
@@ -50,35 +51,33 @@ export async function editEntryAction(
   formData: FormData,
 ): Promise<EntryFormState> {
   const user = await requireUser();
-
-  const result = await editEntry({
-    driver: data(),
-    user,
-    entryId,
-    input: fields(formData),
-  });
-
-  if (!result.ok) return { ok: false, error: result.error };
-
-  refresh();
-  return { ok: true, error: null };
+  return done(
+    await editEntry({ driver: data(), user, entryId, input: fields(formData) }),
+  );
 }
 
 export async function deleteEntryAction(
   entryId: string,
 ): Promise<EntryFormState> {
   const user = await requireUser();
+  return done(await deleteEntry({ driver: data(), user, input: { entryId } }));
+}
 
-  const result = await deleteEntry({
-    driver: data(),
-    user,
-    input: { entryId },
-  });
+export async function pinAnnouncementAction(
+  entryId: string,
+  pinned: boolean,
+): Promise<EntryFormState> {
+  const user = await requireUser();
+  return done(
+    await pinAnnouncement({ driver: data(), user, input: { entryId, pinned } }),
+  );
+}
 
-  if (!result.ok) return { ok: false, error: result.error };
-
-  refresh();
-  return { ok: true, error: null };
+export async function acknowledgeAction(
+  entryId: string,
+): Promise<EntryFormState> {
+  const user = await requireUser();
+  return done(await acknowledge({ driver: data(), user, input: { entryId } }));
 }
 
 export async function setShiftCountsAction(
@@ -87,15 +86,11 @@ export async function setShiftCountsAction(
   walkins: string,
 ): Promise<{ ok: boolean; error: string | null }> {
   const user = await requireUser();
-
-  const result = await setShiftCounts({
-    driver: data(),
-    user,
-    input: { shiftId, booked, walkins },
-  });
-
-  if (!result.ok) return { ok: false, error: result.error };
-
-  refresh();
-  return { ok: true, error: null };
+  return done(
+    await setShiftCounts({
+      driver: data(),
+      user,
+      input: { shiftId, booked, walkins },
+    }),
+  );
 }
